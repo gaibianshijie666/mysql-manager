@@ -1,0 +1,250 @@
+import logger from '../../utils/logger'
+
+interface ChatMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string
+  tool_call_id?: string
+  tool_calls?: ToolCall[]
+  name?: string
+}
+
+interface ToolCall {
+  id: string
+  type: 'function'
+  function: {
+    name: string
+    arguments: string
+  }
+}
+
+interface ToolDefinition {
+  type: 'function'
+  function: {
+    name: string
+    description: string
+    parameters: Record<string, unknown>
+  }
+}
+
+interface LlmResponse {
+  content: string | null
+  toolCalls: ToolCall[]
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number }
+  finishReason: string
+}
+
+interface StreamChunk {
+  type: 'content' | 'tool_call' | 'done' | 'error'
+  content?: string
+  toolCall?: ToolCall
+  usage?: { promptTokens: number; completionTokens: number; totalTokens: number }
+  error?: string
+}
+
+class LlmService {
+  private baseUrl = 'https://api.deepseek.com/v1/chat/completions'
+  private maxRetries = 3
+
+  /**
+   * 发送聊天请求（非流式），用于 Agent 内部 Tool 调用循环
+   */
+  async chat(params: {
+    messages: ChatMessage[]
+    tools?: ToolDefinition[]
+    apiKey: string
+    model: string
+    maxTokens?: number
+  }): Promise<LlmResponse> {
+    const { messages, tools, apiKey, model, maxTokens = 4096 } = params
+
+    const body: Record<string, unknown> = {
+      model,
+      messages,
+      max_tokens: maxTokens,
+      temperature: 0.1
+    }
+
+    if (tools && tools.length > 0) {
+      body.tools = tools
+      body.tool_choice = 'auto'
+    }
+
+    return this.withRetry(async () => {
+      const response = await fetch(this.baseUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(body)
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(`DeepSeek API error ${response.status}: ${errorText}`)
+      }
+
+      const data = await response.json()
+      const choice = data.choices?.[0]
+
+      return {
+        content: choice?.message?.content || null,
+        toolCalls: choice?.message?.tool_calls || [],
+        usage: {
+          promptTokens: data.usage?.prompt_tokens || 0,
+          completionTokens: data.usage?.completion_tokens || 0,
+          totalTokens: data.usage?.total_tokens || 0
+        },
+        finishReason: choice?.finish_reason || 'stop'
+      }
+    })
+  }
+
+  /**
+   * 流式聊天，用于前端打字效果
+   */
+  async chatStream(
+    params: {
+      messages: ChatMessage[]
+      tools?: ToolDefinition[]
+      apiKey: string
+      model: string
+      maxTokens?: number
+    },
+    onChunk: (chunk: StreamChunk) => void,
+    signal?: AbortSignal
+  ): Promise<void> {
+    const { messages, tools, apiKey, model, maxTokens = 4096 } = params
+
+    const body: Record<string, unknown> = {
+      model,
+      messages,
+      max_tokens: maxTokens,
+      temperature: 0.1,
+      stream: true
+    }
+
+    if (tools && tools.length > 0) {
+      body.tools = tools
+      body.tool_choice = 'auto'
+    }
+
+    const response = await fetch(this.baseUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify(body),
+      signal
+    })
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      throw new Error(`DeepSeek API error ${response.status}: ${errorText}`)
+    }
+
+    const reader = response.body?.getReader()
+    if (!reader) throw new Error('No response body')
+
+    const decoder = new TextDecoder()
+    let buffer = ''
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() || ''
+
+        for (const line of lines) {
+          const trimmed = line.trim()
+          if (!trimmed || trimmed === 'data: [DONE]') {
+            if (trimmed === 'data: [DONE]') {
+              onChunk({ type: 'done' })
+            }
+            continue
+          }
+
+          if (!trimmed.startsWith('data: ')) continue
+
+          try {
+            const data = JSON.parse(trimmed.slice(6))
+            const choice = data.choices?.[0]
+            if (!choice) continue
+
+            const delta = choice.delta
+            if (delta?.content) {
+              onChunk({ type: 'content', content: delta.content })
+            }
+
+            if (delta?.tool_calls) {
+              for (const tc of delta.tool_calls) {
+                onChunk({
+                  type: 'tool_call',
+                  toolCall: {
+                    id: tc.id || '',
+                    type: 'function',
+                    function: {
+                      name: tc.function?.name || '',
+                      arguments: tc.function?.arguments || ''
+                    }
+                  }
+                })
+              }
+            }
+
+            if (data.usage) {
+              onChunk({
+                type: 'done',
+                usage: {
+                  promptTokens: data.usage.prompt_tokens || 0,
+                  completionTokens: data.usage.completion_tokens || 0,
+                  totalTokens: data.usage.total_tokens || 0
+                }
+              })
+            }
+          } catch {
+            // Skip malformed JSON chunks
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock()
+    }
+  }
+
+  /**
+   * 带重试的请求
+   */
+  private async withRetry<T>(fn: () => Promise<T>): Promise<T> {
+    let lastError: Error | null = null
+    for (let i = 0; i < this.maxRetries; i++) {
+      try {
+        return await fn()
+      } catch (err: any) {
+        lastError = err instanceof Error ? err : new Error(err.message || String(err))
+        const isRetryable = err.message?.includes('429') || err.message?.includes('5')
+        if (!isRetryable || i === this.maxRetries - 1) break
+        const delay = Math.pow(2, i) * 1000
+        logger.warn(`LLM retry ${i + 1}/${this.maxRetries} after ${delay}ms: ${err.message}`)
+        await new Promise((r) => setTimeout(r, delay))
+      }
+    }
+    throw lastError!
+  }
+
+  /**
+   * 估算 Token 数
+   */
+  estimateTokens(text: string): number {
+    const chineseChars = (text.match(/[一-鿿]/g) || []).length
+    const otherChars = text.length - chineseChars
+    return Math.ceil(chineseChars * 1.5 + otherChars * 0.25)
+  }
+}
+
+export const llmService = new LlmService()
+export type { ChatMessage, ToolCall, ToolDefinition, LlmResponse, StreamChunk }
