@@ -1,0 +1,167 @@
+{
+  "name": "mysql-manager",
+  "version": "1.0.0",
+  "description": "MySQL 数据库图形化管理工具 — 功能完善、界面精美、跨平台",
+  "main": "./out/main/index.js",
+  "author": "MySQL Manager Contributors",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "postinstall": "node scripts/postinstall.js",
+    "package": "electron-vite build && electron-builder --publish never",
+    "package:win": "electron-vite build && electron-builder --win --publish never",
+    "package:mac": "electron-vite build && electron-builder --mac --publish never",
+    "package:linux": "electron-vite build && electron-builder --linux --publish never",
+    "release": "electron-vite build && electron-builder --publish always"
+  },
+  "dependencies": {
+    "electron-log": "^5.1.0",
+    "electron-updater": "^6.2.0",
+    "exceljs": "^4.4.0",
+    "mysql2": "^3.9.0",
+    "node-sql-parser": "^4.18.0",
+    "papaparse": "^5.4.1",
+    "ssh2": "^1.15.0"
+  },
+  "devDependencies": {
+    "@arco-design/web-react": "^2.64.0",
+    "@monaco-editor/react": "^4.6.0",
+    "@testing-library/react": "^15.0.0",
+    "@types/papaparse": "^5.3.14",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/ssh2": "^1.15.5",
+    "@vitejs/plugin-react": "^4.2.0",
+    "allotment": "^1.20.0",
+    "autoprefixer": "^10.4.0",
+    "echarts": "^5.5.0",
+    "echarts-for-react": "^3.0.2",
+    "electron": "^30.0.0",
+    "electron-builder": "^24.13.0",
+    "electron-vite": "^2.1.0",
+    "eslint": "^8.57.0",
+    "lucide-react": "^0.370.0",
+    "monaco-editor": "^0.47.0",
+    "postcss": "^8.4.0",
+    "prettier": "^3.2.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "react-virtuoso": "^4.7.0",
+    "reactflow": "^11.11.0",
+    "tailwindcss": "^3.4.0",
+    "typescript": "^5.4.0",
+    "vite": "^5.2.0",
+    "vitest": "^1.5.0",
+    "zustand": "^4.5.0"
+  },
+  "build": {
+    "appId": "com.mysql-manager.app",
+    "productName": "MySQL Manager",
+    "copyright": "Copyright © 2026 MySQL Manager Contributors",
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**/*",
+      "!out/renderer/**/*",
+      "node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "out/renderer",
+        "to": "renderer"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icon.ico",
+      "artifactName": "${productName}-${version}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MySQL Manager",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": 2052
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "resources/icon.icns",
+      "category": "public.app-category.developer-tools",
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources",
+      "category": "Development",
+      "artifactName": "${productName}-${version}-linux.${ext}",
+      "maintainer": "MySQL Manager Contributors"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "**/*.node",
+      "node_modules/mysql2/**/*",
+      "node_modules/ssh2/**/*",
+      "node_modules/exceljs/**/*"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "mysql-manager",
+      "repo": "mysql-manager",
+      "releaseType": "release"
+    }
+  }
+}

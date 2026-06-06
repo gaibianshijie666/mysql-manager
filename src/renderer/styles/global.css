@@ -1,0 +1,760 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== CSS 变量：亮色主题 ===== */
+:root[data-theme='light'] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f8fa;
+  --bg-sidebar: #f2f3f5;
+  --bg-toolbar: #ffffff;
+  --bg-hover: #e8f3ff;
+  --bg-active: #bedaff;
+  --bg-card: #ffffff;
+  --bg-input: #ffffff;
+  --bg-modal: #ffffff;
+  --bg-statusbar: #f7f8fa;
+
+  --text-primary: #1d2129;
+  --text-secondary: #4e5969;
+  --text-tertiary: #86909c;
+  --text-placeholder: #c9cdd4;
+
+  --border-primary: #e5e6eb;
+  --border-secondary: #f2f3f5;
+
+  --accent: #165dff;
+  --accent-hover: #4080ff;
+  --accent-light: #e8f3ff;
+
+  --success: #00b42a;
+  --success-light: #e8ffea;
+  --warning: #ff7d00;
+  --warning-light: #fff7e8;
+  --error: #f53f3f;
+  --error-light: #ffece8;
+
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb: #c9cdd4;
+  --scrollbar-thumb-hover: #86909c;
+
+  --titlebar-bg: #ffffff;
+  --tab-bg: #f2f3f5;
+  --tab-active-bg: #ffffff;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.08);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.12);
+  --shadow-popup: 0 6px 24px rgba(0,0,0,0.14);
+}
+
+/* ===== CSS 变量：暗色主题 ===== */
+:root[data-theme='dark'] {
+  --bg-primary: #17171a;
+  --bg-secondary: #232326;
+  --bg-sidebar: #1d1d20;
+  --bg-toolbar: #232326;
+  --bg-hover: #2a2a2d;
+  --bg-active: #3c3c40;
+  --bg-card: #2b2b2e;
+  --bg-input: #2b2b2e;
+  --bg-modal: #2b2b2e;
+  --bg-statusbar: #1d1d20;
+
+  --text-primary: #f5f5f5;
+  --text-secondary: #a8a8a8;
+  --text-tertiary: #6b6b6b;
+  --text-placeholder: #4d4d4d;
+
+  --border-primary: #3d3d3f;
+  --border-secondary: #2b2b2e;
+
+  --accent: #3c7eff;
+  --accent-hover: #5e9aff;
+  --accent-light: #1a3a6e;
+
+  --success: #23c343;
+  --success-light: #1a3a1e;
+  --warning: #ff9a2e;
+  --warning-light: #3a2a1a;
+  --error: #f76560;
+  --error-light: #3a1a1a;
+
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb: #3d3d3f;
+  --scrollbar-thumb-hover: #5e5e60;
+
+  --titlebar-bg: #232326;
+  --tab-bg: #1d1d20;
+  --tab-active-bg: #2b2b2e;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.3);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.4);
+  --shadow-popup: 0 6px 24px rgba(0,0,0,0.5);
+}
+
+/* ===== 全局样式 ===== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* ===== 代码字体 ===== */
+.font-code {
+  font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+}
+
+/* ===== 滚动条 ===== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* ===== 选择文本 ===== */
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ===== 拖拽区域（标题栏） ===== */
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* ===== Arco Design 主题覆盖 ===== */
+.arco-btn-primary {
+  background-color: var(--accent) !important;
+}
+
+/* ===== 自定义动画 ===== */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { transform: translateY(-8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes scaleIn {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-fadeIn { animation: fadeIn 150ms ease-out; }
+.animate-slideIn { animation: slideIn 200ms ease-out; }
+.animate-slideUp { animation: slideUp 250ms ease-out; }
+.animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
+.animate-spin { animation: spin 1s linear infinite; }
+.animate-scaleIn { animation: scaleIn 200ms ease-out; }
+.animate-float { animation: float 3s ease-in-out infinite; }
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ===== 虚拟滚动容器 ===== */
+.virtual-list {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* ===================================================================
+   可复用 UI 组件类 — 替代 inline style + JS hover
+   =================================================================== */
+
+/* ----- 窗口控制按钮（标题栏） ----- */
+.win-btn {
+  width: 46px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.win-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.win-btn-close:hover {
+  background: #e81123 !important;
+  color: #fff !important;
+}
+
+/* ----- 工具栏按钮 ----- */
+.tb-btn {
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.tb-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.tb-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+  color: var(--text-placeholder);
+}
+.tb-btn-accent {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.tb-btn-accent:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+.tb-btn-accent:disabled {
+  background: var(--accent);
+  color: #fff;
+  opacity: 0.5;
+}
+
+/* ----- 编辑器工具栏按钮 ----- */
+.ed-btn {
+  height: 26px;
+  padding: 0 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.ed-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.ed-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: transparent;
+}
+.ed-btn-accent {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.ed-btn-accent:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
+/* ----- Tab 项 ----- */
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 36px;
+  cursor: pointer;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+  border-right: 1px solid var(--border-secondary);
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  user-select: none;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.tab-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.tab-item-active {
+  background: var(--tab-active-bg);
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+}
+.tab-item-active:hover {
+  background: var(--tab-active-bg);
+}
+
+/* Tab 滚动按钮 */
+.tab-scroll-btn {
+  width: 24px;
+  height: 100%;
+  border: none;
+  background: var(--tab-bg);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+  z-index: 1;
+}
+.tab-scroll-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* Tab 关闭按钮 */
+.tab-close {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  line-height: 1;
+  transition: all 0.1s;
+}
+.tab-close:hover {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+.tab-item:not(:hover) .tab-close {
+  opacity: 0.3;
+}
+.tab-item-active .tab-close {
+  opacity: 0.7;
+}
+
+/* ----- 悬浮列表项 ----- */
+.hover-item {
+  transition: background 0.1s;
+  cursor: pointer;
+}
+.hover-item:hover {
+  background: var(--bg-hover);
+}
+
+/* ----- 小操作按钮 ----- */
+.act-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 3px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  transition: all 0.1s;
+}
+.act-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* ----- 面板头部 ----- */
+.panel-header {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-primary);
+  flex-shrink: 0;
+}
+
+.panel-header-sm {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-primary);
+  flex-shrink: 0;
+}
+
+.panel-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary);
+}
+
+/* ----- 输入框 ----- */
+.input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-primary);
+  border-radius: 6px;
+  padding: 0 8px;
+  height: 28px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.15);
+}
+.input-wrap input {
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 11px;
+  width: 100%;
+  outline: none;
+}
+.input-wrap input::placeholder {
+  color: var(--text-placeholder);
+}
+
+/* ----- 卡片容器 ----- */
+.card {
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  border: 1px solid var(--border-primary);
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+.card:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-primary);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ----- 状态标签 ----- */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* ----- 空状态 ----- */
+.empty-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  font-size: 14px;
+  user-select: none;
+}
+
+.empty-state-inner {
+  text-align: center;
+  max-width: 380px;
+  padding: 24px;
+}
+
+.empty-state-icon {
+  font-size: 56px;
+  margin-bottom: 20px;
+  opacity: 0.2;
+  filter: grayscale(0.3);
+}
+
+.empty-state-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.empty-state-desc {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.empty-state-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.empty-state-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-secondary);
+  transition: all 0.15s;
+}
+
+.empty-state-hint kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-active);
+  color: var(--text-secondary);
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border-primary);
+  line-height: 1.5;
+}
+
+/* ----- 分隔线 ----- */
+.divider-v {
+  width: 1px;
+  height: 20px;
+  background: var(--border-primary);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.divider-v-sm {
+  width: 1px;
+  height: 18px;
+  background: var(--border-primary);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/* ----- 右键菜单 ----- */
+.context-menu {
+  position: fixed;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  box-shadow: var(--shadow-popup);
+  padding: 4px 0;
+  z-index: 2000;
+  min-width: 160px;
+  animation: scaleIn 120ms ease-out;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+.context-menu-item:hover {
+  background: var(--bg-hover);
+}
+.context-menu-item-danger {
+  color: var(--error);
+}
+
+.context-menu-divider {
+  height: 1px;
+  background: var(--border-secondary);
+  margin: 4px 0;
+}
+
+/* ----- 弹性间距 ----- */
+.spacer { flex: 1; }
+
+/* ----- 连接项操作按钮区 ----- */
+.conn-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.hover-item:hover .conn-actions {
+  opacity: 1;
+}
+
+/* ----- 结果面板表格 ----- */
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+}
+.result-table thead th {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 2px solid var(--border-primary);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  user-select: none;
+}
+.result-table tbody tr {
+  transition: background 0.08s;
+}
+.result-table tbody tr:nth-child(even) {
+  background: var(--bg-secondary);
+}
+.result-table tbody tr:hover {
+  background: var(--bg-hover) !important;
+}
+.result-table td {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border-secondary);
+  white-space: nowrap;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ----- 消息面板工具栏按钮 ----- */
+.output-tab-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 400;
+  transition: all 0.12s;
+}
+.output-tab-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+.output-tab-btn-active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* ----- 结果工具栏按钮 ----- */
+.result-btn {
+  height: 24px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  transition: all 0.12s;
+}
+.result-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.result-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ----- 翻页按钮 ----- */
+.page-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.12s;
+}
+.page-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.page-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ----- Focus 可见状态 ----- */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}

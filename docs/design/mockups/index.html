@@ -1,0 +1,2663 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MySQL Manager — UI Design System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   DESIGN SYSTEM — CSS Custom Properties
+   ═══════════════════════════════════════════ */
+:root {
+  /* Typography */
+  --font-display: 'Sora', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Spacing Scale */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;
+  --space-4: 16px; --space-5: 20px; --space-6: 24px;
+  --space-8: 32px; --space-10: 40px; --space-12: 48px;
+
+  /* Radii */
+  --radius-sm: 6px;  --radius-md: 10px; --radius-lg: 14px;
+  --radius-xl: 20px; --radius-full: 9999px;
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 150ms; --duration-normal: 250ms; --duration-slow: 400ms;
+}
+
+/* ── Dark Theme (Default) ── */
+[data-theme="dark"] {
+  --bg-void:         #06090F;
+  --bg-base:         #0B1120;
+  --bg-surface:      #111827;
+  --bg-elevated:     #1A2332;
+  --bg-overlay:      rgba(11, 17, 32, 0.85);
+  --bg-glass:        rgba(17, 24, 39, 0.6);
+  --bg-glass-hover:  rgba(26, 35, 50, 0.7);
+  --bg-input:        #0F172A;
+
+  --border-subtle:   rgba(255,255,255, 0.06);
+  --border-default:  rgba(255,255,255, 0.10);
+  --border-strong:   rgba(255,255,255, 0.16);
+  --border-accent:   rgba(16, 185, 129, 0.40);
+
+  --text-primary:    #F1F5F9;
+  --text-secondary:  #94A3B8;
+  --text-tertiary:   #64748B;
+  --text-inverse:    #0B1120;
+
+  --accent-primary:  #10B981;
+  --accent-light:    #34D399;
+  --accent-glow:     rgba(16, 185, 129, 0.25);
+  --accent-deep:     #059669;
+
+  --color-success:   #10B981;
+  --color-warning:   #F59E0B;
+  --color-error:     #EF4444;
+  --color-info:      #3B82F6;
+
+  --shadow-sm:  0 1px 2px rgba(0,0,0,0.4);
+  --shadow-md:  0 4px 12px rgba(0,0,0,0.5);
+  --shadow-lg:  0 8px 32px rgba(0,0,0,0.6);
+  --shadow-accent: 0 0 20px rgba(16,185,129,0.15);
+
+  --scrollbar-track: #0B1120;
+  --scrollbar-thumb: #1E293B;
+  --scrollbar-hover: #334155;
+}
+
+/* ── Light Theme ── */
+[data-theme="light"] {
+  --bg-void:         #F8FAFC;
+  --bg-base:         #FFFFFF;
+  --bg-surface:      #F1F5F9;
+  --bg-elevated:     #FFFFFF;
+  --bg-overlay:      rgba(255, 255, 255, 0.9);
+  --bg-glass:        rgba(255, 255, 255, 0.7);
+  --bg-glass-hover:  rgba(241, 245, 249, 0.8);
+  --bg-input:        #F8FAFC;
+
+  --border-subtle:   rgba(0,0,0, 0.05);
+  --border-default:  rgba(0,0,0, 0.10);
+  --border-strong:   rgba(0,0,0, 0.16);
+  --border-accent:   rgba(5, 150, 105, 0.35);
+
+  --text-primary:    #0F172A;
+  --text-secondary:  #475569;
+  --text-tertiary:   #94A3B8;
+  --text-inverse:    #FFFFFF;
+
+  --accent-primary:  #059669;
+  --accent-light:    #10B981;
+  --accent-glow:     rgba(5, 150, 105, 0.15);
+  --accent-deep:     #047857;
+
+  --color-success:   #059669;
+  --color-warning:   #D97706;
+  --color-error:     #DC2626;
+  --color-info:      #2563EB;
+
+  --shadow-sm:  0 1px 2px rgba(0,0,0,0.06);
+  --shadow-md:  0 4px 12px rgba(0,0,0,0.08);
+  --shadow-lg:  0 8px 32px rgba(0,0,0,0.10);
+  --shadow-accent: 0 0 20px rgba(5,150,105,0.10);
+
+  --scrollbar-track: #F1F5F9;
+  --scrollbar-thumb: #CBD5E1;
+  --scrollbar-hover: #94A3B8;
+}
+
+/* ═══════════════════════════════════════════
+   GLOBAL RESET & BASE
+   ═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-void);
+  color: var(--text-primary);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+::selection { background: var(--accent-glow); color: var(--accent-light); }
+
+/* ═══════════════════════════════════════════
+   APPLICATION SHELL
+   ═══════════════════════════════════════════ */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* ── Custom Title Bar ── */
+.titlebar {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  min-height: 40px;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 12px;
+  user-select: none;
+  -webkit-app-region: drag;
+  position: relative;
+  z-index: 100;
+}
+
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.titlebar-logo {
+  width: 22px; height: 22px;
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-light));
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 11px;
+  color: var(--text-inverse);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.titlebar-title {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.3px;
+}
+
+.titlebar-title span {
+  color: var(--text-tertiary);
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.titlebar-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-btn {
+  width: 34px; height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: all var(--duration-fast) var(--ease-out);
+  font-size: 14px;
+}
+
+.titlebar-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.titlebar-btn.close:hover { background: #EF4444; color: white; }
+
+/* ── Toolbar ── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  min-height: 44px;
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 var(--space-4);
+  gap: var(--space-2);
+  -webkit-app-region: no-drag;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--space-1);
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border-subtle);
+  margin: 0 var(--space-2);
+}
+
+.tb-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: all var(--duration-fast) var(--ease-out);
+  white-space: nowrap;
+}
+
+.tb-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.tb-btn:active { transform: scale(0.97); }
+
+.tb-btn.primary {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  font-weight: 600;
+}
+
+.tb-btn.primary:hover { background: var(--accent-deep); box-shadow: var(--shadow-accent); }
+
+.tb-icon { font-size: 15px; line-height: 1; display: flex; }
+
+.toolbar-spacer { flex: 1; }
+
+.theme-toggle {
+  width: 32px; height: 32px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-light);
+  box-shadow: var(--shadow-accent);
+}
+
+/* ── Main Content Area ── */
+.main-content {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg-base);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  transition: width var(--duration-normal) var(--ease-out),
+              min-width var(--duration-normal) var(--ease-out);
+  overflow: hidden;
+}
+
+.sidebar.collapsed {
+  width: 48px;
+  min-width: 48px;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+  min-height: 38px;
+}
+
+.sidebar-header-title {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-tertiary);
+}
+
+.sidebar.collapsed .sidebar-header-title { display: none; }
+
+.sidebar-toggle {
+  width: 24px; height: 24px;
+  border: none; background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.sidebar-toggle:hover { background: var(--bg-elevated); color: var(--text-primary); }
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--space-2);
+}
+
+.sidebar.collapsed .sidebar-content { display: none; }
+
+/* ── Tree View ── */
+.tree-section { margin-bottom: var(--space-3); }
+
+.tree-section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.tree-section-header:hover { background: var(--bg-glass); color: var(--text-secondary); }
+
+.tree-section-header .chevron {
+  font-size: 10px;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 20px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: all var(--duration-fast) var(--ease-out);
+  position: relative;
+}
+
+.tree-item:hover { background: var(--bg-glass-hover); color: var(--text-primary); }
+
+.tree-item.active {
+  background: var(--accent-glow);
+  color: var(--accent-light);
+}
+
+.tree-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 4px; bottom: 4px;
+  width: 2px;
+  background: var(--accent-primary);
+  border-radius: 1px;
+}
+
+.tree-item-icon { font-size: 14px; flex-shrink: 0; display: flex; }
+.tree-item-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tree-item.sub { padding-left: 36px; }
+.tree-item.sub-2 { padding-left: 48px; font-size: 12px; }
+
+.tree-badge {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  background: var(--bg-elevated);
+  padding: 1px 5px;
+  border-radius: var(--radius-full);
+  color: var(--text-tertiary);
+}
+
+.tree-item.active .tree-badge { background: rgba(16,185,129,0.2); color: var(--accent-light); }
+
+/* Connection status dot */
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.connected { background: var(--color-success); box-shadow: 0 0 6px rgba(16,185,129,0.5); }
+.status-dot.disconnected { background: var(--text-tertiary); }
+
+/* ── Workspace ── */
+.workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-void);
+}
+
+/* Tab Bar */
+.tab-bar {
+  display: flex;
+  align-items: flex-end;
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-subtle);
+  height: 38px;
+  min-height: 38px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-left: var(--space-2);
+}
+
+.tab-bar::-webkit-scrollbar { height: 0; }
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  position: relative;
+  transition: all var(--duration-fast) var(--ease-out);
+  white-space: nowrap;
+  font-family: var(--font-body);
+}
+
+.tab:hover { color: var(--text-secondary); background: var(--bg-glass); }
+
+.tab.active {
+  color: var(--text-primary);
+  background: var(--bg-void);
+}
+
+.tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 8px; right: 8px;
+  height: 2px;
+  background: var(--accent-primary);
+  border-radius: 1px 1px 0 0;
+}
+
+.tab-icon { font-size: 13px; display: flex; }
+.tab-close { font-size: 11px; opacity: 0; margin-left: 4px; transition: opacity var(--duration-fast); }
+.tab:hover .tab-close { opacity: 0.6; }
+.tab-close:hover { opacity: 1 !important; color: var(--color-error); }
+
+.tab-add {
+  width: 30px; height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 16px;
+  border-radius: var(--radius-sm);
+  align-self: center;
+  margin-left: 2px;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.tab-add:hover { background: var(--bg-elevated); color: var(--text-primary); }
+
+/* Tab Content */
+.tab-content {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-panel {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tab-panel.active { display: flex; }
+
+/* ── Bottom Panel ── */
+.bottom-panel {
+  background: var(--bg-base);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  max-height: 200px;
+}
+
+.bottom-panel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  height: 30px;
+  min-height: 30px;
+  padding: 0 var(--space-2);
+}
+
+.bottom-tab {
+  padding: 0 10px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: var(--font-body);
+  position: relative;
+  transition: color var(--duration-fast);
+}
+
+.bottom-tab:hover { color: var(--text-secondary); }
+.bottom-tab.active { color: var(--text-primary); }
+.bottom-tab.active::after {
+  content: ''; position: absolute; bottom: 0; left: 6px; right: 6px;
+  height: 1.5px; background: var(--accent-primary); border-radius: 1px 1px 0 0;
+}
+
+.bottom-tab .badge {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  background: var(--accent-glow);
+  color: var(--accent-light);
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  margin-left: 4px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bottom-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.log-line {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+.log-time { color: var(--text-tertiary); flex-shrink: 0; }
+.log-level { flex-shrink: 0; font-weight: 600; }
+.log-level.success { color: var(--color-success); }
+.log-level.error { color: var(--color-error); }
+.log-level.info { color: var(--color-info); }
+.log-msg { color: var(--text-secondary); }
+
+/* ── Status Bar ── */
+.statusbar {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  min-height: 24px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  padding: 0 var(--space-3);
+  font-size: 11px;
+  color: var(--text-tertiary);
+  gap: var(--space-4);
+}
+
+.statusbar-item { display: flex; align-items: center; gap: 5px; }
+.statusbar-spacer { flex: 1; }
+.statusbar-accent { color: var(--accent-light); font-weight: 600; }
+
+/* ═══════════════════════════════════════════
+   SQL EDITOR VIEW
+   ═══════════════════════════════════════════ */
+.sql-editor-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.sql-editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sql-exec-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: all var(--duration-fast) var(--ease-out);
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+.sql-exec-btn:hover {
+  background: var(--accent-deep);
+  box-shadow: 0 0 24px rgba(16,185,129,0.3);
+  transform: translateY(-1px);
+}
+
+.sql-exec-btn:active { transform: translateY(0); }
+
+.sql-exec-btn .shortcut {
+  opacity: 0.7;
+  font-weight: 400;
+  font-family: var(--font-body);
+}
+
+.sql-tool-btn {
+  height: 28px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  font-family: var(--font-body);
+}
+
+.sql-tool-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+/* Monaco Editor Area */
+.monaco-area {
+  flex: 1;
+  background: var(--bg-void);
+  position: relative;
+  overflow: hidden;
+  min-height: 200px;
+}
+
+.monaco-mock {
+  position: absolute;
+  inset: 0;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.65;
+  overflow: auto;
+  counter-reset: line;
+}
+
+.sql-line {
+  display: flex;
+  gap: 16px;
+}
+
+.sql-line::before {
+  counter-increment: line;
+  content: counter(line);
+  width: 28px;
+  text-align: right;
+  color: var(--text-tertiary);
+  opacity: 0.4;
+  font-size: 12px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.sql-line:first-child::before { opacity: 0; }
+
+/* SQL Syntax Colors */
+.sql-kw { color: #C792EA; font-weight: 600; }
+.sql-fn { color: #82AAFF; }
+.sql-str { color: #C3E88D; }
+.sql-num { color: #F78C6C; }
+.sql-op { color: #89DDFF; }
+.sql-tbl { color: #FFCB6B; }
+.sql-col { color: #F07178; }
+.sql-cmt { color: #546E7A; font-style: italic; }
+.sql-alias { color: #FFCB6B; }
+
+/* ── Result Table ── */
+.result-area {
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
+}
+
+.result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+
+.result-info {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+}
+
+.result-info strong { color: var(--accent-light); font-weight: 600; }
+
+.result-actions { display: flex; gap: var(--space-2); }
+
+.result-table-wrapper {
+  flex: 1;
+  overflow: auto;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+}
+
+.result-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  padding: 7px 12px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-default);
+  font-family: var(--font-display);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.result-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.result-table tr:hover td { background: var(--bg-glass); }
+
+.result-table td.null-val { color: var(--text-tertiary); font-style: italic; }
+.result-table td.num-val { color: #F78C6C; }
+
+/* ═══════════════════════════════════════════
+   DATA BROWSER VIEW
+   ═══════════════════════════════════════════ */
+.data-browser-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.data-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.filter-input {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px 0 32px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+  transition: border-color var(--duration-fast);
+}
+
+.filter-input:focus { border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-glow); }
+
+.filter-input::placeholder { color: var(--text-tertiary); }
+
+.filter-icon {
+  position: absolute;
+  left: 10px;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+.data-table-container {
+  flex: 1;
+  overflow: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.data-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  padding: 8px 14px;
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  border-bottom: 2px solid var(--border-default);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.data-table th:hover { color: var(--text-primary); }
+
+.data-table th .sort-icon { margin-left: 4px; font-size: 10px; opacity: 0.4; }
+
+.data-table td {
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.data-table tr:hover td { background: var(--bg-glass); }
+.data-table tr.selected td { background: rgba(16,185,129,0.08); }
+
+.data-table .row-actions {
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+.data-table tr:hover .row-actions { opacity: 1; }
+
+.data-action-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--text-tertiary); font-size: 13px; padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  transition: all var(--duration-fast);
+}
+.data-action-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.data-action-btn.danger:hover { color: var(--color-error); }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-base);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.pagination-controls { display: flex; align-items: center; gap: var(--space-2); }
+
+.page-btn {
+  width: 28px; height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 12px;
+  transition: all var(--duration-fast);
+}
+
+.page-btn:hover { border-color: var(--accent-primary); color: var(--accent-light); }
+.page-btn:disabled { opacity: 0.3; cursor: default; }
+
+.page-info {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.page-info strong { color: var(--text-primary); }
+
+/* ═══════════════════════════════════════════
+   TABLE DESIGNER VIEW
+   ═══════════════════════════════════════════ */
+.table-designer-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+}
+
+.designer-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+  padding: 0 var(--space-4);
+  height: 40px;
+}
+
+.designer-tab {
+  height: 100%;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: var(--font-body);
+  position: relative;
+  transition: color var(--duration-fast);
+}
+
+.designer-tab:hover { color: var(--text-secondary); }
+.designer-tab.active { color: var(--text-primary); }
+.designer-tab.active::after {
+  content: ''; position: absolute; bottom: 0; left: 8px; right: 8px;
+  height: 2px; background: var(--accent-primary); border-radius: 1px 1px 0 0;
+}
+
+.designer-tab .dt-icon { font-size: 14px; }
+
+.designer-body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.column-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.column-table th {
+  padding: 8px 12px;
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid var(--border-default);
+  white-space: nowrap;
+}
+
+.column-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.column-table tr:hover td { background: var(--bg-glass); }
+
+.col-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: var(--font-body);
+  outline: none;
+  transition: border-color var(--duration-fast);
+}
+
+.col-input:focus { border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-glow); }
+
+.col-select {
+  height: 30px;
+  padding: 0 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+  cursor: pointer;
+  min-width: 100px;
+}
+
+.col-select:focus { border-color: var(--accent-primary); }
+
+.col-checkbox {
+  accent-color: var(--accent-primary);
+  width: 16px; height: 16px;
+  cursor: pointer;
+}
+
+.col-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-display);
+  letter-spacing: 0.5px;
+}
+
+.col-tag.pk { background: rgba(245,158,11,0.15); color: #F59E0B; }
+.col-tag.nn { background: rgba(239,68,68,0.12); color: #EF4444; }
+.col-tag.ai { background: rgba(59,130,246,0.15); color: #3B82F6; }
+.col-tag.uq { background: rgba(139,92,246,0.15); color: #8B5CF6; }
+
+.designer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.ddl-preview-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  transition: all var(--duration-fast);
+}
+
+.ddl-preview-btn:hover { border-color: var(--accent-primary); color: var(--accent-light); }
+
+.save-table-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 20px;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--duration-fast);
+  box-shadow: var(--shadow-accent);
+}
+
+.save-table-btn:hover { background: var(--accent-deep); transform: translateY(-1px); }
+
+/* ═══════════════════════════════════════════
+   MONITOR DASHBOARD VIEW
+   ═══════════════════════════════════════════ */
+.monitor-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: var(--space-5);
+  gap: var(--space-5);
+}
+
+.monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+}
+
+.stat-card {
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  position: relative;
+  overflow: hidden;
+  transition: all var(--duration-normal) var(--ease-out);
+}
+
+.stat-card:hover {
+  border-color: var(--border-accent);
+  box-shadow: var(--shadow-accent);
+  transform: translateY(-2px);
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.stat-card.emerald::before { background: linear-gradient(90deg, #10B981, #34D399); }
+.stat-card.amber::before { background: linear-gradient(90deg, #F59E0B, #FBBF24); }
+.stat-card.rose::before { background: linear-gradient(90deg, #F43F5E, #FB7185); }
+.stat-card.blue::before { background: linear-gradient(90deg, #3B82F6, #60A5FA); }
+
+.stat-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.stat-card-icon {
+  width: 36px; height: 36px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.stat-card.emerald .stat-card-icon { background: rgba(16,185,129,0.12); color: #34D399; }
+.stat-card.amber .stat-card-icon { background: rgba(245,158,11,0.12); color: #FBBF24; }
+.stat-card.rose .stat-card-icon { background: rgba(244,63,94,0.12); color: #FB7185; }
+.stat-card.blue .stat-card-icon { background: rgba(59,130,246,0.12); color: #60A5FA; }
+
+.stat-card-trend {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.stat-card-trend.up { background: rgba(16,185,129,0.12); color: #34D399; }
+.stat-card-trend.down { background: rgba(239,68,68,0.12); color: #EF4444; }
+
+.stat-card-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+}
+
+.stat-card-label {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  margin-top: var(--space-1);
+}
+
+/* Chart Area */
+.monitor-charts {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--space-4);
+}
+
+.chart-card {
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+}
+
+.chart-card-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: var(--space-4);
+}
+
+.chart-mock {
+  height: 140px;
+  position: relative;
+  overflow: hidden;
+}
+
+.chart-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+}
+
+.chart-line svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Process List in Monitor */
+.process-list-card {
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.process-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.process-list-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.process-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.process-table th {
+  padding: 8px 14px;
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.process-table td {
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.process-table tr:hover td { background: var(--bg-glass); }
+
+.kill-btn {
+  padding: 3px 8px;
+  border: 1px solid rgba(239,68,68,0.3);
+  background: rgba(239,68,68,0.08);
+  color: #EF4444;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-weight: 600;
+  transition: all var(--duration-fast);
+}
+
+.kill-btn:hover { background: rgba(239,68,68,0.2); }
+
+/* ═══════════════════════════════════════════
+   ER DIAGRAM VIEW
+   ═══════════════════════════════════════════ */
+.er-view {
+  flex: 1;
+  position: relative;
+  background:
+    radial-gradient(circle at 1px 1px, var(--border-subtle) 1px, transparent 0);
+  background-size: 24px 24px;
+  overflow: auto;
+}
+
+.er-toolbar {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  gap: var(--space-2);
+  z-index: 10;
+}
+
+.er-canvas {
+  position: absolute;
+  inset: 0;
+  padding: 60px;
+}
+
+/* ER Nodes */
+.er-node {
+  position: absolute;
+  width: 220px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  transition: box-shadow var(--duration-fast), border-color var(--duration-fast);
+  cursor: move;
+}
+
+.er-node:hover {
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-lg), var(--shadow-accent);
+}
+
+.er-node-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.er-node-header .er-icon {
+  color: var(--accent-light);
+  font-size: 14px;
+}
+
+.er-node-cols {
+  padding: 4px 0;
+}
+
+.er-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background var(--duration-fast);
+}
+
+.er-col:last-child { border-bottom: none; }
+.er-col:hover { background: var(--bg-glass); }
+
+.er-col-icon { font-size: 11px; width: 16px; text-align: center; flex-shrink: 0; }
+.er-col-icon.pk { color: #F59E0B; }
+.er-col-icon.fk { color: #3B82F6; }
+.er-col-icon.col { color: var(--text-tertiary); }
+
+.er-col-name {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.er-col-type {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* ER Connection Lines (SVG) */
+.er-connections {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ═══════════════════════════════════════════
+   CONNECTION DIALOG (Modal)
+   ═══════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: all var(--duration-normal) var(--ease-out);
+}
+
+.modal-overlay.visible { opacity: 1; visibility: visible; }
+
+.modal {
+  width: 480px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  transform: scale(0.95) translateY(10px);
+  transition: transform var(--duration-normal) var(--ease-spring);
+}
+
+.modal-overlay.visible .modal { transform: scale(1) translateY(0); }
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.modal-close {
+  width: 32px; height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--duration-fast);
+}
+
+.modal-close:hover { background: var(--bg-elevated); color: var(--text-primary); }
+
+.modal-body { padding: var(--space-6); }
+
+.form-group {
+  margin-bottom: var(--space-4);
+}
+
+.form-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.form-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-family: var(--font-body);
+  outline: none;
+  transition: all var(--duration-fast);
+}
+
+.form-input:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.form-input::placeholder { color: var(--text-tertiary); }
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.btn-secondary {
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: var(--font-body);
+  transition: all var(--duration-fast);
+}
+
+.btn-secondary:hover { border-color: var(--border-strong); color: var(--text-primary); }
+
+.btn-primary {
+  height: 36px;
+  padding: 0 22px;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--duration-fast);
+  box-shadow: var(--shadow-accent);
+}
+
+.btn-primary:hover { background: var(--accent-deep); transform: translateY(-1px); }
+
+.btn-test {
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--accent-primary);
+  background: transparent;
+  color: var(--accent-light);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-display);
+  transition: all var(--duration-fast);
+}
+
+.btn-test:hover {
+  background: var(--accent-glow);
+  box-shadow: var(--shadow-accent);
+}
+
+/* ═══════════════════════════════════════════
+   ANIMATIONS
+   ═══════════════════════════════════════════ */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 8px var(--accent-glow); }
+  50% { box-shadow: 0 0 20px rgba(16,185,129,0.3); }
+}
+
+.animate-in { animation: slideUp 0.4s var(--ease-out) both; }
+
+/* Connection dialog open button */
+.open-conn-dialog {
+  position: fixed;
+  bottom: 140px;
+  right: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  border: none;
+  cursor: pointer;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-lg), var(--shadow-accent);
+  z-index: 50;
+  transition: all var(--duration-fast) var(--ease-out);
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+.open-conn-dialog:hover {
+  transform: scale(1.1);
+  box-shadow: var(--shadow-lg), 0 0 30px rgba(16,185,129,0.4);
+}
+
+/* View switcher for demo */
+.view-switcher {
+  position: fixed;
+  bottom: 200px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 50;
+}
+
+.view-btn {
+  width: 40px; height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-base);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--duration-fast);
+  box-shadow: var(--shadow-md);
+}
+
+.view-btn:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-light);
+  box-shadow: var(--shadow-accent);
+}
+
+.view-btn.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--text-inverse);
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ APPLICATION SHELL ═══ -->
+<div class="app">
+
+  <!-- Title Bar -->
+  <div class="titlebar">
+    <div class="titlebar-brand">
+      <div class="titlebar-logo">M</div>
+      <div class="titlebar-title">MySQL Manager <span>v1.0</span></div>
+    </div>
+    <div class="titlebar-controls">
+      <button class="titlebar-btn" title="最小化">─</button>
+      <button class="titlebar-btn" title="最大化">□</button>
+      <button class="titlebar-btn close" title="关闭">✕</button>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <button class="tb-btn primary" onclick="showModal()">
+        <span class="tb-icon">⚡</span> 新建连接
+      </button>
+      <button class="tb-btn">
+        <span class="tb-icon">📄</span> 新建查询
+      </button>
+      <button class="tb-btn">
+        <span class="tb-icon">💾</span> 保存
+      </button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="toolbar-group">
+      <button class="tb-btn">
+        <span class="tb-icon">↩</span>
+      </button>
+      <button class="tb-btn">
+        <span class="tb-icon">↪</span>
+      </button>
+      <button class="tb-btn">
+        <span class="tb-icon">⟳</span> 刷新
+      </button>
+    </div>
+    <div class="toolbar-spacer"></div>
+    <div class="toolbar-group">
+      <button class="theme-toggle" onclick="toggleTheme()" title="切换主题">
+        <span id="themeIcon">🌙</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-header-title">Explorer</span>
+        <button class="sidebar-toggle" onclick="toggleSidebar()" title="折叠侧边栏">
+          ◀
+        </button>
+      </div>
+      <div class="sidebar-content">
+
+        <!-- Connection Section -->
+        <div class="tree-section">
+          <div class="tree-section-header">
+            <span class="chevron">▾</span> 连接
+          </div>
+          <div class="tree-item active">
+            <span class="status-dot connected"></span>
+            <span class="tree-item-icon">🖥️</span>
+            <span class="tree-item-label">生产主库</span>
+            <span class="tree-badge">192.168.1.10</span>
+          </div>
+          <div class="tree-item">
+            <span class="status-dot connected"></span>
+            <span class="tree-item-icon">🖥️</span>
+            <span class="tree-item-label">生产从库</span>
+            <span class="tree-badge">192.168.1.11</span>
+          </div>
+          <div class="tree-item">
+            <span class="status-dot disconnected"></span>
+            <span class="tree-item-icon">🖥️</span>
+            <span class="tree-item-label">测试环境</span>
+            <span class="tree-badge">10.0.0.5</span>
+          </div>
+        </div>
+
+        <!-- Database Objects -->
+        <div class="tree-section">
+          <div class="tree-section-header">
+            <span class="chevron">▾</span> my_database
+          </div>
+          <div class="tree-item sub">
+            <span class="tree-item-icon">📋</span>
+            <span class="tree-item-label">users</span>
+            <span class="tree-badge">12.4K</span>
+          </div>
+          <div class="tree-item sub">
+            <span class="tree-item-icon">📋</span>
+            <span class="tree-item-label">orders</span>
+            <span class="tree-badge">89.2K</span>
+          </div>
+          <div class="tree-item sub">
+            <span class="tree-item-icon">📋</span>
+            <span class="tree-item-label">products</span>
+            <span class="tree-badge">1.3K</span>
+          </div>
+          <div class="tree-item sub">
+            <span class="tree-item-icon">📋</span>
+            <span class="tree-item-label">payments</span>
+            <span class="tree-badge">56.7K</span>
+          </div>
+          <div class="tree-item sub">
+            <span class="tree-item-icon">👁️</span>
+            <span class="tree-item-label">v_active_users</span>
+          </div>
+          <div class="tree-item sub">
+            <span class="tree-item-icon">⚙️</span>
+            <span class="tree-item-label">sp_calculate_total</span>
+          </div>
+          <div class="tree-item sub">
+            <span class="tree-item-icon">🎯</span>
+            <span class="tree-item-label">trg_before_insert</span>
+          </div>
+        </div>
+
+        <!-- Another DB -->
+        <div class="tree-section">
+          <div class="tree-section-header">
+            <span class="chevron">▸</span> analytics_db
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Workspace -->
+    <div class="workspace">
+      <!-- Tab Bar -->
+      <div class="tab-bar">
+        <button class="tab active" data-view="sql" onclick="switchView('sql')">
+          <span class="tab-icon">⚡</span> 查询1.sql
+          <span class="tab-close">✕</span>
+        </button>
+        <button class="tab" data-view="data" onclick="switchView('data')">
+          <span class="tab-icon">📊</span> 数据: users
+          <span class="tab-close">✕</span>
+        </button>
+        <button class="tab" data-view="designer" onclick="switchView('designer')">
+          <span class="tab-icon">🔧</span> 设计: orders
+          <span class="tab-close">✕</span>
+        </button>
+        <button class="tab" data-view="monitor" onclick="switchView('monitor')">
+          <span class="tab-icon">📈</span> 监控
+          <span class="tab-close">✕</span>
+        </button>
+        <button class="tab" data-view="er" onclick="switchView('er')">
+          <span class="tab-icon">🔗</span> ER 图
+          <span class="tab-close">✕</span>
+        </button>
+        <button class="tab-add" title="新建标签">+</button>
+      </div>
+
+      <!-- Tab Panels -->
+      <div class="tab-content">
+
+        <!-- ═══ SQL Editor View ═══ -->
+        <div class="tab-panel active" id="view-sql">
+          <div class="sql-editor-view">
+            <div class="sql-editor-toolbar">
+              <button class="sql-exec-btn">
+                ▶ 执行 <span class="shortcut">F5</span>
+              </button>
+              <button class="sql-tool-btn">⏹ 停止</button>
+              <button class="sql-tool-btn">📊 执行计划</button>
+              <div style="flex:1"></div>
+              <button class="sql-tool-btn">📐 格式化</button>
+              <button class="sql-tool-btn">💾 保存</button>
+            </div>
+
+            <div class="monaco-area">
+              <div class="monaco-mock">
+                <div class="sql-line"><span class="sql-cmt">-- 查询活跃用户及其订单统计</span></div>
+                <div class="sql-line"><span class="sql-kw">SELECT</span></div>
+                <div class="sql-line">  u.<span class="sql-col">id</span>,</div>
+                <div class="sql-line">  u.<span class="sql-col">username</span>,</div>
+                <div class="sql-line">  u.<span class="sql-col">email</span>,</div>
+                <div class="sql-line">  <span class="sql-fn">COUNT</span>(o.<span class="sql-col">id</span>) <span class="sql-kw">AS</span> <span class="sql-alias">order_count</span>,</div>
+                <div class="sql-line">  <span class="sql-fn">SUM</span>(o.<span class="sql-col">total_amount</span>) <span class="sql-kw">AS</span> <span class="sql-alias">total_spent</span></div>
+                <div class="sql-line"><span class="sql-kw">FROM</span> <span class="sql-tbl">users</span> u</div>
+                <div class="sql-line"><span class="sql-kw">LEFT JOIN</span> <span class="sql-tbl">orders</span> o <span class="sql-kw">ON</span> u.<span class="sql-col">id</span> <span class="sql-op">=</span> o.<span class="sql-col">user_id</span></div>
+                <div class="sql-line"><span class="sql-kw">WHERE</span> u.<span class="sql-col">status</span> <span class="sql-op">=</span> <span class="sql-str">'active'</span></div>
+                <div class="sql-line">  <span class="sql-kw">AND</span> u.<span class="sql-col">created_at</span> <span class="sql-op">></span> <span class="sql-str">'2024-01-01'</span></div>
+                <div class="sql-line"><span class="sql-kw">GROUP BY</span> u.<span class="sql-col">id</span>, u.<span class="sql-col">username</span>, u.<span class="sql-col">email</span></div>
+                <div class="sql-line"><span class="sql-kw">HAVING</span> <span class="sql-alias">order_count</span> <span class="sql-op">></span> <span class="sql-num">5</span></div>
+                <div class="sql-line"><span class="sql-kw">ORDER BY</span> <span class="sql-alias">total_spent</span> <span class="sql-kw">DESC</span></div>
+                <div class="sql-line"><span class="sql-kw">LIMIT</span> <span class="sql-num">50</span><span class="sql-op">;</span></div>
+                <div class="sql-line"></div>
+              </div>
+            </div>
+
+            <!-- Result Area -->
+            <div class="result-area">
+              <div class="result-header">
+                <span class="result-info">
+                  ✅ <strong>50</strong> 行 · <strong>0.047</strong>s · 5 列
+                </span>
+                <div class="result-actions">
+                  <button class="sql-tool-btn">📥 导出</button>
+                  <button class="sql-tool-btn">📋 复制</button>
+                </div>
+              </div>
+              <div class="result-table-wrapper">
+                <table class="result-table">
+                  <thead>
+                    <tr>
+                      <th>id</th>
+                      <th>username</th>
+                      <th>email</th>
+                      <th>order_count</th>
+                      <th>total_spent</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="num-val">1</td>
+                      <td>张三</td>
+                      <td>zhang@example.com</td>
+                      <td class="num-val">23</td>
+                      <td class="num-val">¥48,920.00</td>
+                    </tr>
+                    <tr>
+                      <td class="num-val">7</td>
+                      <td>李四</td>
+                      <td>li@example.com</td>
+                      <td class="num-val">18</td>
+                      <td class="num-val">¥32,150.00</td>
+                    </tr>
+                    <tr>
+                      <td class="num-val">15</td>
+                      <td>王五</td>
+                      <td>wang@example.com</td>
+                      <td class="num-val">12</td>
+                      <td class="num-val">¥21,800.00</td>
+                    </tr>
+                    <tr>
+                      <td class="num-val">3</td>
+                      <td>赵六</td>
+                      <td>zhao@example.com</td>
+                      <td class="num-val">9</td>
+                      <td class="num-val">¥15,640.00</td>
+                    </tr>
+                    <tr>
+                      <td class="num-val">22</td>
+                      <td>孙七</td>
+                      <td>sun@example.com</td>
+                      <td class="num-val">8</td>
+                      <td class="num-val">¥12,300.00</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══ Data Browser View ═══ -->
+        <div class="tab-panel" id="view-data">
+          <div class="data-browser-view">
+            <div class="data-filter-bar">
+              <div style="position:relative; flex:1">
+                <span class="filter-icon">🔍</span>
+                <input class="filter-input" placeholder="WHERE 条件筛选, 例如: status = 'active' AND id > 100" />
+              </div>
+              <button class="sql-exec-btn" style="padding: 0 12px; height: 30px; font-size: 12px;">🔍 筛选</button>
+              <button class="sql-tool-btn">⟳ 刷新</button>
+              <button class="sql-tool-btn">+ 插入行</button>
+              <button class="sql-tool-btn">📥 导出</button>
+            </div>
+
+            <div class="data-table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width:40px">☐</th>
+                    <th>id <span class="sort-icon">⇅</span></th>
+                    <th>username <span class="sort-icon">⇅</span></th>
+                    <th>email <span class="sort-icon">⇅</span></th>
+                    <th>status <span class="sort-icon">⇅</span></th>
+                    <th>role <span class="sort-icon">⇅</span></th>
+                    <th>created_at <span class="sort-icon">⇅</span></th>
+                    <th style="width:60px">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>☐</td>
+                    <td class="num-val">1</td>
+                    <td>张三</td>
+                    <td style="color:var(--color-info)">zhang@example.com</td>
+                    <td><span class="col-tag" style="background:rgba(16,185,129,0.12);color:#34D399;">active</span></td>
+                    <td><span class="col-tag" style="background:rgba(139,92,246,0.12);color:#8B5CF6;">admin</span></td>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-tertiary)">2024-01-15 08:23:45</td>
+                    <td class="row-actions">
+                      <button class="data-action-btn">✏️</button>
+                      <button class="data-action-btn danger">🗑</button>
+                    </td>
+                  </tr>
+                  <tr class="selected">
+                    <td>☑</td>
+                    <td class="num-val">2</td>
+                    <td>李四</td>
+                    <td style="color:var(--color-info)">li@example.com</td>
+                    <td><span class="col-tag" style="background:rgba(16,185,129,0.12);color:#34D399;">active</span></td>
+                    <td><span class="col-tag" style="background:rgba(59,130,246,0.12);color:#3B82F6;">user</span></td>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-tertiary)">2024-02-20 14:10:32</td>
+                    <td class="row-actions">
+                      <button class="data-action-btn">✏️</button>
+                      <button class="data-action-btn danger">🗑</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>☐</td>
+                    <td class="num-val">3</td>
+                    <td>王五</td>
+                    <td style="color:var(--color-info)">wang@example.com</td>
+                    <td><span class="col-tag" style="background:rgba(239,68,68,0.12);color:#EF4444;">locked</span></td>
+                    <td><span class="col-tag" style="background:rgba(59,130,246,0.12);color:#3B82F6;">user</span></td>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-tertiary)">2024-03-05 09:45:18</td>
+                    <td class="row-actions">
+                      <button class="data-action-btn">✏️</button>
+                      <button class="data-action-btn danger">🗑</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>☐</td>
+                    <td class="num-val">4</td>
+                    <td>赵六</td>
+                    <td style="color:var(--color-info)">zhao@example.com</td>
+                    <td><span class="col-tag" style="background:rgba(16,185,129,0.12);color:#34D399;">active</span></td>
+                    <td><span class="col-tag" style="background:rgba(245,158,11,0.12);color:#F59E0B;">editor</span></td>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-tertiary)">2024-04-12 16:30:00</td>
+                    <td class="row-actions">
+                      <button class="data-action-btn">✏️</button>
+                      <button class="data-action-btn danger">🗑</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="pagination">
+              <span class="page-info">第 <strong>1-50</strong> 行 / 共 <strong>12,438</strong> 行</span>
+              <div class="pagination-controls">
+                <span class="page-info" style="margin-right:8px">每页</span>
+                <select class="col-select" style="height:28px;min-width:60px;font-size:12px;">
+                  <option>50</option><option>100</option><option>500</option>
+                </select>
+                <button class="page-btn" disabled>◀</button>
+                <button class="page-btn">▶</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══ Table Designer View ═══ -->
+        <div class="tab-panel" id="view-designer">
+          <div class="table-designer-view">
+            <div class="designer-tabs">
+              <button class="designer-tab active">
+                <span class="dt-icon">📝</span> 字段
+              </button>
+              <button class="designer-tab">
+                <span class="dt-icon">📊</span> 索引
+              </button>
+              <button class="designer-tab">
+                <span class="dt-icon">🔗</span> 外键
+              </button>
+              <button class="designer-tab">
+                <span class="dt-icon">⚙️</span> 高级选项
+              </button>
+            </div>
+
+            <div class="designer-body">
+              <table class="column-table">
+                <thead>
+                  <tr>
+                    <th style="width:40px"></th>
+                    <th>字段名</th>
+                    <th>类型</th>
+                    <th>长度</th>
+                    <th>默认值</th>
+                    <th>标志</th>
+                    <th>注释</th>
+                    <th style="width:60px">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="text-align:center">🔑</td>
+                    <td><input class="col-input" value="id" /></td>
+                    <td>
+                      <select class="col-select">
+                        <option selected>INT</option><option>BIGINT</option><option>VARCHAR</option>
+                      </select>
+                    </td>
+                    <td><input class="col-input" style="width:60px" value="" disabled /></td>
+                    <td><input class="col-input" style="width:100px" placeholder="NULL" /></td>
+                    <td>
+                      <span class="col-tag pk">PK</span>
+                      <span class="col-tag nn">NN</span>
+                      <span class="col-tag ai">AI</span>
+                    </td>
+                    <td><input class="col-input" value="主键ID" /></td>
+                    <td><button class="data-action-btn danger">🗑</button></td>
+                  </tr>
+                  <tr>
+                    <td style="text-align:center"></td>
+                    <td><input class="col-input" value="username" /></td>
+                    <td>
+                      <select class="col-select">
+                        <option>INT</option><option>BIGINT</option><option selected>VARCHAR</option>
+                      </select>
+                    </td>
+                    <td><input class="col-input" style="width:60px" value="50" /></td>
+                    <td><input class="col-input" style="width:100px" placeholder="NULL" /></td>
+                    <td>
+                      <span class="col-tag nn">NN</span>
+                      <span class="col-tag uq">UQ</span>
+                    </td>
+                    <td><input class="col-input" value="用户名" /></td>
+                    <td><button class="data-action-btn danger">🗑</button></td>
+                  </tr>
+                  <tr>
+                    <td style="text-align:center"></td>
+                    <td><input class="col-input" value="email" /></td>
+                    <td>
+                      <select class="col-select">
+                        <option selected>VARCHAR</option><option>TEXT</option>
+                      </select>
+                    </td>
+                    <td><input class="col-input" style="width:60px" value="100" /></td>
+                    <td><input class="col-input" style="width:100px" placeholder="NULL" /></td>
+                    <td>
+                      <span class="col-tag nn">NN</span>
+                    </td>
+                    <td><input class="col-input" value="邮箱地址" /></td>
+                    <td><button class="data-action-btn danger">🗑</button></td>
+                  </tr>
+                  <tr>
+                    <td style="text-align:center"></td>
+                    <td><input class="col-input" value="status" /></td>
+                    <td>
+                      <select class="col-select">
+                        <option selected>ENUM</option><option>VARCHAR</option>
+                      </select>
+                    </td>
+                    <td><input class="col-input" style="width:120px" value="'active','locked'" /></td>
+                    <td><input class="col-input" style="width:100px" value="'active'" /></td>
+                    <td></td>
+                    <td><input class="col-input" value="用户状态" /></td>
+                    <td><button class="data-action-btn danger">🗑</button></td>
+                  </tr>
+                  <tr>
+                    <td style="text-align:center"></td>
+                    <td><input class="col-input" value="created_at" /></td>
+                    <td>
+                      <select class="col-select">
+                        <option selected>DATETIME</option><option>TIMESTAMP</option>
+                      </select>
+                    </td>
+                    <td><input class="col-input" style="width:60px" value="" disabled /></td>
+                    <td><input class="col-input" style="width:100px" value="NOW()" /></td>
+                    <td></td>
+                    <td><input class="col-input" value="创建时间" /></td>
+                    <td><button class="data-action-btn danger">🗑</button></td>
+                  </tr>
+                  <tr>
+                    <td style="text-align:center;opacity:0.3">+</td>
+                    <td colspan="7" style="color:var(--accent-light);font-size:12px;cursor:pointer">
+                      点击添加新字段...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="designer-footer">
+              <button class="ddl-preview-btn">
+                📄 预览 DDL
+              </button>
+              <div style="display:flex;gap:8px">
+                <button class="btn-secondary">取消</button>
+                <button class="save-table-btn">💾 保存表</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══ Monitor Dashboard View ═══ -->
+        <div class="tab-panel" id="view-monitor">
+          <div class="monitor-view">
+            <!-- Stat Cards -->
+            <div class="monitor-grid">
+              <div class="stat-card emerald animate-in" style="animation-delay:0ms">
+                <div class="stat-card-header">
+                  <div class="stat-card-icon">🔗</div>
+                  <span class="stat-card-trend up">▲ 3</span>
+                </div>
+                <div class="stat-card-value">23 <span style="font-size:14px;color:var(--text-tertiary);font-weight:400">/ 151</span></div>
+                <div class="stat-card-label">活跃连接数</div>
+              </div>
+
+              <div class="stat-card amber animate-in" style="animation-delay:60ms">
+                <div class="stat-card-header">
+                  <div class="stat-card-icon">⚡</div>
+                  <span class="stat-card-trend up">▲ 12%</span>
+                </div>
+                <div class="stat-card-value">1,247</div>
+                <div class="stat-card-label">QPS (查询/秒)</div>
+              </div>
+
+              <div class="stat-card rose animate-in" style="animation-delay:120ms">
+                <div class="stat-card-header">
+                  <div class="stat-card-icon">🐢</div>
+                  <span class="stat-card-trend up">▲ 5</span>
+                </div>
+                <div class="stat-card-value">15</div>
+                <div class="stat-card-label">慢查询</div>
+              </div>
+
+              <div class="stat-card blue animate-in" style="animation-delay:180ms">
+                <div class="stat-card-header">
+                  <div class="stat-card-icon">⏱</div>
+                  <span class="stat-card-trend down">▼ 0.2%</span>
+                </div>
+                <div class="stat-card-value">99.8<span style="font-size:16px">%</span></div>
+                <div class="stat-card-label">可用率 (30天)</div>
+              </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="monitor-charts">
+              <div class="chart-card">
+                <div class="chart-card-title">QPS 趋势 (最近 1 小时)</div>
+                <div class="chart-mock">
+                  <svg viewBox="0 0 600 140" fill="none" preserveAspectRatio="none" style="width:100%;height:100%">
+                    <!-- Grid -->
+                    <line x1="0" y1="35" x2="600" y2="35" stroke="var(--border-subtle)" stroke-dasharray="4"/>
+                    <line x1="0" y1="70" x2="600" y2="70" stroke="var(--border-subtle)" stroke-dasharray="4"/>
+                    <line x1="0" y1="105" x2="600" y2="105" stroke="var(--border-subtle)" stroke-dasharray="4"/>
+                    <!-- Area -->
+                    <path d="M0,110 C30,95 60,80 100,85 C140,90 170,65 210,55 C250,45 280,50 320,40 C360,30 390,55 430,45 C470,35 500,25 540,30 C560,33 580,28 600,22 L600,140 L0,140 Z"
+                          fill="url(#areaGrad)" opacity="0.3"/>
+                    <!-- Line -->
+                    <path d="M0,110 C30,95 60,80 100,85 C140,90 170,65 210,55 C250,45 280,50 320,40 C360,30 390,55 430,45 C470,35 500,25 540,30 C560,33 580,28 600,22"
+                          stroke="var(--accent-primary)" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- Dot -->
+                    <circle cx="600" cy="22" r="4" fill="var(--accent-primary)"/>
+                    <circle cx="600" cy="22" r="8" fill="var(--accent-glow)"/>
+                    <defs>
+                      <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="var(--accent-primary)" stop-opacity="0.4"/>
+                        <stop offset="100%" stop-color="var(--accent-primary)" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="chart-card">
+                <div class="chart-card-title">连接分布</div>
+                <div class="chart-mock" style="display:flex;align-items:center;justify-content:center">
+                  <svg viewBox="0 0 140 140" width="120" height="120">
+                    <!-- Donut chart -->
+                    <circle cx="70" cy="70" r="55" fill="none" stroke="var(--border-subtle)" stroke-width="12"/>
+                    <circle cx="70" cy="70" r="55" fill="none" stroke="#10B981" stroke-width="12"
+                            stroke-dasharray="138 208" stroke-dashoffset="0" stroke-linecap="round"/>
+                    <circle cx="70" cy="70" r="55" fill="none" stroke="#F59E0B" stroke-width="12"
+                            stroke-dasharray="69 277" stroke-dashoffset="-138" stroke-linecap="round"/>
+                    <circle cx="70" cy="70" r="55" fill="none" stroke="#3B82F6" stroke-width="12"
+                            stroke-dasharray="52 294" stroke-dashoffset="-207" stroke-linecap="round"/>
+                    <circle cx="70" cy="70" r="55" fill="none" stroke="#8B5CF6" stroke-width="12"
+                            stroke-dasharray="87 259" stroke-dashoffset="-259" stroke-linecap="round"/>
+                    <text x="70" y="66" text-anchor="middle" fill="var(--text-primary)"
+                          font-family="var(--font-display)" font-weight="800" font-size="20">23</text>
+                    <text x="70" y="84" text-anchor="middle" fill="var(--text-tertiary)"
+                          font-family="var(--font-body)" font-size="10">连接</text>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Process List -->
+            <div class="process-list-card">
+              <div class="process-list-header">
+                <span class="process-list-title">活跃进程</span>
+                <button class="sql-tool-btn" style="font-size:11px;height:26px">⟳ 刷新</button>
+              </div>
+              <table class="process-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>用户</th>
+                    <th>主机</th>
+                    <th>数据库</th>
+                    <th>时间</th>
+                    <th>状态</th>
+                    <th>SQL</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="font-family:var(--font-mono);color:var(--text-tertiary)">42</td>
+                    <td>app_user</td>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-tertiary)">10.0.0.3:52341</td>
+                    <td>my_database</td>
+                    <td class="num-val">12s</td>
+                    <td><span class="col-tag" style="background:rgba(245,158,11,0.12);color:#F59E0B;">Query</span></td>
+                    <td style="font-family:var(--font-mono);font-size:11.5px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">SELECT * FROM orders WHERE status = 'pending'...</td>
+                    <td><button class="kill-btn">Kill</button></td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:var(--font-mono);color:var(--text-tertiary)">38</td>
+                    <td>root</td>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-tertiary)">localhost</td>
+                    <td>my_database</td>
+                    <td class="num-val">0s</td>
+                    <td><span class="col-tag" style="background:rgba(16,185,129,0.12);color:#34D399;">Sleep</span></td>
+                    <td style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-tertiary)">—</td>
+                    <td><button class="kill-btn">Kill</button></td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:var(--font-mono);color:var(--text-tertiary)">55</td>
+                    <td>analytics</td>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-tertiary)">10.0.0.8:41203</td>
+                    <td>analytics_db</td>
+                    <td class="num-val">3s</td>
+                    <td><span class="col-tag" style="background:rgba(59,130,246,0.12);color:#3B82F6;">Sending</span></td>
+                    <td style="font-family:var(--font-mono);font-size:11.5px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">INSERT INTO report_metrics SELECT...</td>
+                    <td><button class="kill-btn">Kill</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══ ER Diagram View ═══ -->
+        <div class="tab-panel" id="view-er">
+          <div class="er-view">
+            <div class="er-toolbar">
+              <button class="sql-tool-btn">📐 自动布局</button>
+              <button class="sql-tool-btn">📷 导出图片</button>
+              <button class="sql-tool-btn">🔍+ 缩放</button>
+              <button class="sql-tool-btn">🔍- 缩放</button>
+            </div>
+
+            <!-- SVG Connection Lines -->
+            <svg class="er-connections" style="position:absolute;inset:0;width:100%;height:100%">
+              <!-- users → orders -->
+              <line x1="420" y1="160" x2="520" y2="100" stroke="var(--accent-primary)" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.5"/>
+              <circle cx="420" cy="160" r="4" fill="var(--accent-primary)"/>
+              <circle cx="520" cy="100" r="4" fill="var(--accent-primary)"/>
+              <!-- users → payments -->
+              <line x1="420" y1="190" x2="720" y2="100" stroke="var(--color-warning)" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.5"/>
+              <circle cx="420" cy="190" r="4" fill="var(--color-warning)"/>
+              <circle cx="720" cy="100" r="4" fill="var(--color-warning)"/>
+              <!-- orders → products -->
+              <line x1="640" y1="190" x2="320" y2="370" stroke="var(--color-info)" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.5"/>
+              <circle cx="640" cy="190" r="4" fill="var(--color-info)"/>
+              <circle cx="320" cy="370" r="4" fill="var(--color-info)"/>
+            </svg>
+
+            <div class="er-canvas">
+              <!-- users table -->
+              <div class="er-node" style="left:200px;top:120px">
+                <div class="er-node-header">
+                  <span class="er-icon">📋</span> users
+                </div>
+                <div class="er-node-cols">
+                  <div class="er-col">
+                    <span class="er-col-icon pk">🔑</span>
+                    <span class="er-col-name">id</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">username</span>
+                    <span class="er-col-type">VARCHAR(50)</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">email</span>
+                    <span class="er-col-type">VARCHAR(100)</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">status</span>
+                    <span class="er-col-type">ENUM</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">created_at</span>
+                    <span class="er-col-type">DATETIME</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- orders table -->
+              <div class="er-node" style="left:520px;top:60px">
+                <div class="er-node-header">
+                  <span class="er-icon">📋</span> orders
+                </div>
+                <div class="er-node-cols">
+                  <div class="er-col">
+                    <span class="er-col-icon pk">🔑</span>
+                    <span class="er-col-name">id</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon fk">🔗</span>
+                    <span class="er-col-name">user_id</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">total_amount</span>
+                    <span class="er-col-type">DECIMAL</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">status</span>
+                    <span class="er-col-type">VARCHAR(20)</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- payments table -->
+              <div class="er-node" style="left:680px;top:240px">
+                <div class="er-node-header">
+                  <span class="er-icon">📋</span> payments
+                </div>
+                <div class="er-node-cols">
+                  <div class="er-col">
+                    <span class="er-col-icon pk">🔑</span>
+                    <span class="er-col-name">id</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon fk">🔗</span>
+                    <span class="er-col-name">user_id</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon fk">🔗</span>
+                    <span class="er-col-name">order_id</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">method</span>
+                    <span class="er-col-type">VARCHAR(30)</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- products table -->
+              <div class="er-node" style="left:160px;top:340px">
+                <div class="er-node-header">
+                  <span class="er-icon">📋</span> products
+                </div>
+                <div class="er-node-cols">
+                  <div class="er-col">
+                    <span class="er-col-icon pk">🔑</span>
+                    <span class="er-col-name">id</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">name</span>
+                    <span class="er-col-type">VARCHAR(100)</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">price</span>
+                    <span class="er-col-type">DECIMAL</span>
+                  </div>
+                  <div class="er-col">
+                    <span class="er-col-icon col">○</span>
+                    <span class="er-col-name">stock</span>
+                    <span class="er-col-type">INT</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Panel -->
+  <div class="bottom-panel">
+    <div class="bottom-panel-tabs">
+      <button class="bottom-tab active">消息 <span class="badge">3</span></button>
+      <button class="bottom-tab">历史</button>
+      <button class="bottom-tab">输出</button>
+    </div>
+    <div class="bottom-content">
+      <div class="log-line">
+        <span class="log-time">10:23:45</span>
+        <span class="log-level success">✓</span>
+        <span class="log-msg">查询执行成功, 返回 <strong>50</strong> 行 (<strong>0.047s</strong>)</span>
+      </div>
+      <div class="log-line">
+        <span class="log-time">10:22:10</span>
+        <span class="log-level success">✓</span>
+        <span class="log-msg">已连接到 <strong>192.168.1.10:3306</strong>@my_database</span>
+      </div>
+      <div class="log-line">
+        <span class="log-time">10:21:55</span>
+        <span class="log-level info">ℹ</span>
+        <span class="log-msg">正在测试连接 <strong>192.168.1.10:3306</strong>...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div class="statusbar">
+    <span class="statusbar-item">
+      <span class="status-dot connected"></span>
+      已连接
+    </span>
+    <span class="statusbar-item">192.168.1.10:3306</span>
+    <span class="statusbar-item">my_database</span>
+    <span class="statusbar-spacer"></span>
+    <span class="statusbar-item statusbar-accent">⏱ 0.047s</span>
+    <span class="statusbar-item">MySQL 8.0.35</span>
+  </div>
+</div>
+
+<!-- ═══ Connection Dialog Modal ═══ -->
+<div class="modal-overlay" id="connModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">⚡ 新建连接</span>
+      <button class="modal-close" onclick="hideModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">连接名称</label>
+        <input class="form-input" placeholder="例如：生产主库" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">主机地址</label>
+          <input class="form-input" placeholder="192.168.1.10" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">端口</label>
+          <input class="form-input" value="3306" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">用户名</label>
+          <input class="form-input" placeholder="root" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">密码</label>
+          <input class="form-input" type="password" placeholder="••••••••" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">默认数据库</label>
+        <input class="form-input" placeholder="可选, 留空则不指定" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-test" onclick="hideModal()">⚡ 测试连接</button>
+      <div style="flex:1"></div>
+      <button class="btn-secondary" onclick="hideModal()">取消</button>
+      <button class="btn-primary" onclick="hideModal()">保存并连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ View Quick Switch (Demo) ═══ -->
+<div class="view-switcher">
+  <button class="view-btn active" data-view="sql" onclick="switchView('sql')" title="SQL 编辑器">⚡</button>
+  <button class="view-btn" data-view="data" onclick="switchView('data')" title="数据浏览">📊</button>
+  <button class="view-btn" data-view="designer" onclick="switchView('designer')" title="表设计器">🔧</button>
+  <button class="view-btn" data-view="monitor" onclick="switchView('monitor')" title="性能监控">📈</button>
+  <button class="view-btn" data-view="er" onclick="switchView('er')" title="ER 图">🔗</button>
+</div>
+
+<script>
+  // Theme Toggle
+  function toggleTheme() {
+    const html = document.documentElement;
+    const current = html.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    document.getElementById('themeIcon').textContent = next === 'dark' ? '🌙' : '☀️';
+  }
+
+  // Sidebar Toggle
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('collapsed');
+  }
+
+  // View Switching
+  function switchView(viewId) {
+    // Update tabs
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => {
+      if (t.dataset.view === viewId) t.classList.add('active');
+    });
+
+    // Update panels
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    const target = document.getElementById('view-' + viewId);
+    if (target) target.classList.add('active');
+
+    // Update quick switch buttons
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view-btn').forEach(b => {
+      if (b.dataset.view === viewId) b.classList.add('active');
+    });
+  }
+
+  // Modal
+  function showModal() {
+    document.getElementById('connModal').classList.add('visible');
+  }
+
+  function hideModal() {
+    document.getElementById('connModal').classList.remove('visible');
+  }
+
+  // Close modal on overlay click
+  document.getElementById('connModal').addEventListener('click', function(e) {
+    if (e.target === this) hideModal();
+  });
+
+  // Tree item click
+  document.querySelectorAll('.tree-item').forEach(item => {
+    item.addEventListener('click', function() {
+      document.querySelectorAll('.tree-item').forEach(i => i.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+</script>
+
+</body>
+</html>
