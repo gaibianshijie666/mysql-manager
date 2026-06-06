@@ -97,7 +97,23 @@ export const IPC_CHANNELS = {
 
   // 文件对话框
   DIALOG_OPEN_FILE: 'dialog:openFile',
-  DIALOG_SAVE_FILE: 'dialog:saveFile'
+  DIALOG_SAVE_FILE: 'dialog:saveFile',
+
+  // Agent
+  AGENT_CHAT: 'agent:chat',
+  AGENT_CHAT_STREAM: 'agent:chatStream',
+  AGENT_APPROVE: 'agent:approve',
+  AGENT_REJECT: 'agent:reject',
+  AGENT_INSPECT: 'agent:inspect',
+  AGENT_INSIGHT: 'agent:insight',
+  AGENT_GET_CONVERSATIONS: 'agent:getConversations',
+  AGENT_GET_CONVERSATION: 'agent:getConversation',
+  AGENT_DELETE_CONVERSATION: 'agent:deleteConversation',
+  AGENT_GET_SETTINGS: 'agent:getSettings',
+  AGENT_SAVE_SETTINGS: 'agent:saveSettings',
+  AGENT_GET_INSPECTION_REPORTS: 'agent:getInspectionReports',
+  AGENT_GET_INSIGHT_REPORT: 'agent:getInsightReport',
+  AGENT_STOP: 'agent:stop'
 } as const
 
 // 默认值
@@ -109,7 +125,9 @@ export const DEFAULTS = {
   FONT_SIZE: 14,
   SIDEBAR_WIDTH: 260,
   OUTPUT_PANEL_HEIGHT: 200,
-  SSH_PORT: 22
+  SSH_PORT: 22,
+  AGENT_MAX_TOKENS: 4096,
+  AGENT_MAX_HISTORY: 20
 } as const
 
 // 分组名称

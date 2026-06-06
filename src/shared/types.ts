@@ -465,3 +465,95 @@ export class QueryError extends AppError {
     super('QUERY_ERROR', message, details)
   }
 }
+
+// ===== Agent 相关类型 =====
+
+export type RiskLevel = 'read' | 'write' | 'ddl' | 'dangerous'
+
+export interface AgentMessage {
+  id: string
+  role: 'user' | 'assistant' | 'system' | 'tool'
+  content: string
+  timestamp: number
+  sql?: string
+  riskLevel?: RiskLevel
+  toolCallId?: string
+  toolName?: string
+  isStreaming?: boolean
+}
+
+export interface AgentConversation {
+  id: string
+  connectionId: string
+  database: string
+  title: string
+  messages: AgentMessage[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AgentToolResult {
+  content: string
+  sql?: string
+  riskLevel?: RiskLevel
+  data?: Record<string, unknown>
+}
+
+export interface AgentApprovalRequest {
+  id: string
+  sql: string
+  riskLevel: RiskLevel
+  explanation: string
+  estimatedRows?: number
+}
+
+export interface InspectionReport {
+  id: string
+  connectionId: string
+  database: string
+  healthScore: number
+  items: InspectionItem[]
+  createdAt: number
+}
+
+export interface InspectionItem {
+  category: string
+  name: string
+  status: 'ok' | 'warning' | 'error'
+  value: string
+  suggestion?: string
+  sql?: string
+}
+
+export interface DataInsightReport {
+  id: string
+  connectionId: string
+  database: string
+  table: string
+  qualityScore: number
+  anomalies: DataAnomaly[]
+  trends: DataTrend[]
+  createdAt: number
+}
+
+export interface DataAnomaly {
+  type: 'duplicate' | 'null_excess' | 'orphan' | 'type_mismatch'
+  description: string
+  column?: string
+  count?: number
+  sql?: string
+}
+
+export interface DataTrend {
+  column: string
+  direction: 'up' | 'down' | 'stable'
+  description: string
+}
+
+export interface AgentSettings {
+  apiKey: string
+  model: 'deepseek-chat' | 'deepseek-coder'
+  autoInspect: boolean
+  inspectInterval: 'daily' | 'weekly'
+  confirmLevels: RiskLevel[]
+}
