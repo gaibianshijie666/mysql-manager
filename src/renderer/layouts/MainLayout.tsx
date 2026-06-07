@@ -7,6 +7,7 @@ import Sidebar from './Sidebar'
 import Workspace from './Workspace'
 import OutputPanel from './OutputPanel'
 import StatusBar from './StatusBar'
+import AgentChat from '../components/AgentChat/AgentChat'
 import { useUIStore } from '../stores/ui-store'
 
 const MainLayout: React.FC = () => {
@@ -52,6 +53,9 @@ const MainLayout: React.FC = () => {
 
       {/* 状态栏 */}
       <StatusBar />
+
+      {/* Agent 侧边对话 */}
+      <AgentChat />
     </div>
   )
 }

@@ -11,6 +11,7 @@ import {
   Download,
   Upload,
   Wrench,
+  Bot,
   Server,
   Play,
   Keyboard,
@@ -27,6 +28,7 @@ import TableDesigner from '../components/TableDesigner/TableDesigner'
 import Dashboard from '../components/Monitor/Dashboard'
 import ErDiagramView from '../components/ErDiagram/ErDiagramView'
 import UserManager from '../components/UserManager/UserManager'
+import AgentCenter from '../components/AgentCenter/AgentCenter'
 
 const TAB_ICONS: Record<TabType, React.ReactNode> = {
   'sql-editor': <Terminal size={14} />,
@@ -36,7 +38,8 @@ const TAB_ICONS: Record<TabType, React.ReactNode> = {
   'er-diagram': <GitBranch size={14} />,
   'user-manager': <Users size={14} />,
   'backup-restore': <Download size={14} />,
-  'import-export': <Upload size={14} />
+  'import-export': <Upload size={14} />,
+  'agent-center': <Bot size={14} />
 }
 
 const Workspace: React.FC = () => {
@@ -279,6 +282,10 @@ const TabContent: React.FC<{ tab: Tab }> = ({ tab }) => {
       return <Placeholder text="缺少连接信息" />
     }
     return <UserManager connectionId={tab.connectionId} />
+  }
+
+  if (tab.type === 'agent-center') {
+    return <AgentCenter />
   }
 
   return <Placeholder text={`${tab.title} — 功能开发中`} />

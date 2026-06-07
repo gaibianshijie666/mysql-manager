@@ -429,6 +429,7 @@ export type TabType =
   | 'user-manager'
   | 'backup-restore'
   | 'import-export'
+  | 'agent-center'
 
 export interface Tab {
   id: string
