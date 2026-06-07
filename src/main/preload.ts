@@ -169,6 +169,22 @@ const api = {
     get: (key: string) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET, key),
     set: (key: string, value: any) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET, key, value),
     getAll: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_ALL)
+  },
+
+  // Agent
+  agent: {
+    chatStream: (params: any) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_CHAT_STREAM, params),
+    approve: (approvalId: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_APPROVE, approvalId),
+    reject: (approvalId: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_REJECT, approvalId),
+    getConversations: () => ipcRenderer.invoke(IPC_CHANNELS.AGENT_GET_CONVERSATIONS),
+    getConversation: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_GET_CONVERSATION, id),
+    deleteConversation: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_DELETE_CONVERSATION, id),
+    getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.AGENT_GET_SETTINGS),
+    saveSettings: (settings: any) => ipcRenderer.invoke(IPC_CHANNELS.AGENT_SAVE_SETTINGS, settings),
+    stop: () => ipcRenderer.invoke(IPC_CHANNELS.AGENT_STOP),
+    onStreamEvent: (callback: (event: any) => void) => {
+      ipcRenderer.on(IPC_CHANNELS.AGENT_CHAT_STREAM, (_e, data) => callback(data))
+    }
   }
 }
 

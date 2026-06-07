@@ -15,6 +15,7 @@ import { registerBackupIpc } from './ipc/backup.ipc'
 import { registerMonitorIpc } from './ipc/monitor.ipc'
 import { registerErDiagramIpc } from './ipc/er-diagram.ipc'
 import { registerHistoryIpc } from './ipc/history.ipc'
+import { registerAgentIpc } from './ipc/agent.ipc'
 import { IPC_CHANNELS } from '../shared/constants'
 import logger from './utils/logger'
 
@@ -158,6 +159,9 @@ app.whenReady().then(() => {
   // Phase 6: 性能监控 + ER 图
   registerMonitorIpc()
   registerErDiagramIpc()
+
+  // Agent: AI DBA 助手
+  registerAgentIpc()
 
   // 创建窗口
   createWindow()
