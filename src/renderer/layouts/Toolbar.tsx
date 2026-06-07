@@ -8,16 +8,19 @@ import {
   BarChart3,
   Users,
   Database,
-  GitBranch
+  GitBranch,
+  Bot
 } from 'lucide-react'
 import { useUIStore } from '../stores/ui-store'
 import { useWorkspaceStore } from '../stores/workspace-store'
 import { useConnectionStore } from '../stores/connection-store'
+import { useAgentStore } from '../stores/agent-store'
 
 const Toolbar: React.FC = () => {
   const { sidebarCollapsed, toggleSidebar, activeConnectionId } = useUIStore()
   const { openTab } = useWorkspaceStore()
   const { isConnected, connections } = useConnectionStore()
+  const { toggleChat } = useAgentStore()
   const [activeSchema, setActiveSchema] = useState<string | undefined>()
 
   const activeConn = connections.find((c) => c.id === activeConnectionId)
@@ -142,12 +145,22 @@ const Toolbar: React.FC = () => {
 
       <div className="divider-v" />
 
+      {/* Agent */}
+      <button
+        className="tb-btn"
+        title="AI 助手"
+        onClick={toggleChat}
+      >
+        <Bot size={15} />
+        AI 助手
+      </button>
+
       {/* Settings */}
       <button
         className="tb-btn"
         title="设置"
         onClick={() => {
-          /* TODO: 打开设置对话框 */
+          openTab('agent-center', 'Agent 设置', 'bot', {})
         }}
       >
         <Settings size={16} />
