@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import {
-  Dashboard,
+  LayoutDashboard,
   ClipboardCheck,
   BarChart3,
   Settings,
@@ -14,7 +14,7 @@ import AgentSettingsPanel from './AgentSettings'
 type TabKey = 'overview' | 'inspection' | 'insight' | 'settings'
 
 const navItems: { key: TabKey; label: string; icon: React.ReactNode }[] = [
-  { key: 'overview', label: '总览', icon: <Dashboard size={16} /> },
+  { key: 'overview', label: '总览', icon: <LayoutDashboard size={16} /> },
   { key: 'inspection', label: '巡检', icon: <ClipboardCheck size={16} /> },
   { key: 'insight', label: '洞察', icon: <BarChart3 size={16} /> },
   { key: 'settings', label: '设置', icon: <Settings size={16} /> }
