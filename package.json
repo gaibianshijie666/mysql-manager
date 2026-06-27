@@ -6,15 +6,16 @@
   "author": "MySQL Manager Contributors",
   "license": "MIT",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "build:cli": "electron-vite build",
     "preview": "electron-vite preview",
     "postinstall": "node scripts/postinstall.js",
-    "package": "electron-vite build && electron-builder --publish never",
-    "package:win": "electron-vite build && electron-builder --win --publish never",
-    "package:mac": "electron-vite build && electron-builder --mac --publish never",
-    "package:linux": "electron-vite build && electron-builder --linux --publish never",
-    "release": "electron-vite build && electron-builder --publish always"
+    "package": "node scripts/build.mjs && electron-builder --publish never",
+    "package:win": "node scripts/build.mjs && electron-builder --win --publish never",
+    "package:mac": "node scripts/build.mjs && electron-builder --mac --publish never",
+    "package:linux": "node scripts/build.mjs && electron-builder --linux --publish never",
+    "release": "node scripts/build.mjs && electron-builder --publish always"
   },
   "dependencies": {
     "electron-log": "^5.1.0",

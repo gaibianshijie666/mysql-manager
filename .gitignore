@@ -4,3 +4,6 @@ dist/
 *.log
 .env
 .env.local
+.playwright-mcp/
+.claude/settings.local.json
+*.tsbuildinfo
