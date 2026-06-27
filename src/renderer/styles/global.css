@@ -1,6 +1,9 @@
+@import '@arco-design/web-react/dist/css/arco.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Arco Design 组件库样式（Button / Input / Select / Switch / Message / Tooltip 等） */
 
 /* ===== CSS 变量：亮色主题 ===== */
 :root[data-theme='light'] {
@@ -46,6 +49,39 @@
   --shadow-md: 0 2px 8px rgba(0,0,0,0.08);
   --shadow-lg: 0 4px 16px rgba(0,0,0,0.12);
   --shadow-popup: 0 6px 24px rgba(0,0,0,0.14);
+
+  /* === Arco Design 语义变量（映射到本项目主题，保证 AgentCenter/AgentChat 等组件在亮色下正确显示） === */
+  --color-bg-1: #ffffff;
+  --color-bg-2: #f7f8fa;
+  --color-bg-3: #f2f3f5;
+  --color-bg-4: #e5e6eb;
+  --color-bg-5: #c9cdd4;
+  --color-text-1: #1d2129;
+  --color-text-2: #4e5969;
+  --color-text-3: #86909c;
+  --color-text-4: #c9cdd4;
+  --color-border-1: #e5e6eb;
+  --color-border-2: #f2f3f5;
+  --color-border-3: #c9cdd4;
+  --color-fill-1: #f7f8fa;
+  --color-fill-2: #f2f3f5;
+  --color-fill-3: #e5e6eb;
+  --color-primary-1: rgb(232, 243, 255);
+  --color-primary-2: rgb(190, 218, 255);
+  --color-primary-3: rgb(140, 190, 255);
+  --color-primary-4: rgb(95, 150, 255);
+  --color-primary-5: rgb(64, 128, 255);
+  --color-primary-6: #165dff;
+  --color-primary-7: rgb(13, 78, 196);
+  --color-primary-light-1: rgba(22, 93, 255, 0.1);
+  --color-danger-6: #f53f3f;
+  --color-success-6: #00b42a;
+  --color-warning-6: #ff7d00;
+
+  /* === 兼容性别名：组件代码中使用了 var(--danger)/var(--primary-6) 等简写，映射到主题色 === */
+  --danger: var(--error);
+  --primary-6: var(--accent);
+  --primary-5: var(--accent-hover);
 }
 
 /* ===== CSS 变量：暗色主题 ===== */
@@ -92,6 +128,39 @@
   --shadow-md: 0 2px 8px rgba(0,0,0,0.3);
   --shadow-lg: 0 4px 16px rgba(0,0,0,0.4);
   --shadow-popup: 0 6px 24px rgba(0,0,0,0.5);
+
+  /* === Arco Design 语义变量（映射到本项目主题，保证 AgentCenter/AgentChat 等组件在暗色下正确显示） === */
+  --color-bg-1: #17171a;
+  --color-bg-2: #232326;
+  --color-bg-3: #2b2b2e;
+  --color-bg-4: #3d3d3f;
+  --color-bg-5: #4d4d4d;
+  --color-text-1: #f5f5f5;
+  --color-text-2: #a8a8a8;
+  --color-text-3: #6b6b6b;
+  --color-text-4: #4d4d4d;
+  --color-border-1: #3d3d3f;
+  --color-border-2: #2b2b2e;
+  --color-border-3: #4d4d4d;
+  --color-fill-1: #232326;
+  --color-fill-2: #2b2b2e;
+  --color-fill-3: #4d4d4d;
+  --color-primary-1: rgb(20, 42, 82);
+  --color-primary-2: rgb(26, 58, 110);
+  --color-primary-3: rgb(36, 78, 150);
+  --color-primary-4: rgb(54, 102, 180);
+  --color-primary-5: rgb(74, 130, 210);
+  --color-primary-6: #3c7eff;
+  --color-primary-7: rgb(110, 160, 240);
+  --color-primary-light-1: rgba(60, 126, 255, 0.15);
+  --color-danger-6: #f76560;
+  --color-success-6: #23c343;
+  --color-warning-6: #ff9a2e;
+
+  /* === 兼容性别名：组件代码中使用了 var(--danger)/var(--primary-6) 等简写，映射到主题色 === */
+  --danger: var(--error);
+  --primary-6: var(--accent);
+  --primary-5: var(--accent-hover);
 }
 
 /* ===== 全局样式 ===== */
@@ -770,4 +839,168 @@ button:focus-visible {
   animation: blink 1s step-end infinite;
   font-weight: bold;
   color: var(--color-primary-6, #165DFF);
+}
+
+/* ===== Agent 头部按钮 hover ===== */
+.agent-header-btn:hover {
+  background: var(--color-fill-2) !important;
+}
+
+/* ===== Agent 消息滚动区 ===== */
+.agent-messages-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.agent-messages-scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--color-border-1);
+}
+.agent-messages-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-3);
+}
+
+/* ===== Agent Center 导航项 ===== */
+.agent-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  border-radius: 8px;
+  margin-bottom: 3px;
+  color: var(--color-text-2);
+  background: transparent;
+  font-weight: 400;
+  transition: all 0.18s ease;
+  position: relative;
+  user-select: none;
+}
+.agent-nav-item:hover {
+  background: var(--color-fill-1, #f7f8fa);
+  color: var(--color-text-1);
+}
+.agent-nav-item-active {
+  color: var(--color-primary-6, #165DFF);
+  background: var(--color-primary-light-1, rgba(22,93,255,0.08));
+  font-weight: 600;
+}
+.agent-nav-item-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-primary-6, #165DFF);
+}
+.agent-nav-item-active:hover {
+  background: var(--color-primary-light-1, rgba(22,93,255,0.12));
+  color: var(--color-primary-6, #165DFF);
+}
+
+/* ===== Agent Center 内容区滚动 ===== */
+.agent-center-content {
+  background: var(--color-bg-1);
+}
+.agent-center-content::-webkit-scrollbar {
+  width: 6px;
+}
+.agent-center-content::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--color-border-1);
+}
+.agent-center-content::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-3);
+}
+
+/* ===== Agent 设置卡片 hover ===== */
+.agent-settings-section:hover {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  border-color: var(--color-border-2, #e5e6eb);
+}
+.agent-settings-section-header {
+  transition: background 0.15s ease;
+}
+
+/* ===== Agent 开关行动效 ===== */
+.agent-settings-switch-row:hover {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+/* ===== Agent 统计卡片 hover ===== */
+.agent-stat-card:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  transform: translateY(-2px);
+  border-color: var(--color-border-2, #e5e6eb);
+}
+
+/* ===== Agent 快速巡检卡片 hover ===== */
+.agent-quick-inspect-card:hover {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+}
+
+/* ===== Agent 空状态动效 ===== */
+.agent-empty-state {
+  transition: border-color 0.2s ease;
+}
+.agent-empty-state:hover {
+  border-color: var(--color-border-1, #e5e6eb);
+}
+
+/* ===== slideDown 动画 ===== */
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    max-height: 200px;
+  }
+}
+.animate-slideDown {
+  animation: slideDown 250ms ease-out;
+}
+
+/* ===================================================================
+   布局/交互细节优化
+   =================================================================== */
+
+/* Allotment 拖拽分隔条：hover 时显示蓝色提示，提升可发现性 */
+[class*='sash-module_sash']:not([class*='disabled']):hover {
+  background: var(--accent) !important;
+  opacity: 0.6;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+/* Agent Center 导航分组小标题 */
+.agent-nav-group-label {
+  user-select: none;
+}
+
+/* Arco Select / Input 在暗色主题下的边框与背景适配（Arco 自带 dark 主题已处理大部分，
+   这里补齐下拉浮层背景，避免穿透） */
+.arco-select-popup,
+.arco-trigger-popup,
+.arco-tooltip-content {
+  z-index: 3000;
+}
+
+/* Message 容器置顶，确保不被工作区遮挡 */
+.arco-message-wrapper {
+  z-index: 4000;
+}
+
+/* 让 Arco 组件圆角与项目风格保持一致 */
+.arco-btn {
+  border-radius: 6px;
+}
+.arco-input,
+.arco-select-view,
+.arco-textarea {
+  border-radius: 6px;
 }

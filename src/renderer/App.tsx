@@ -8,18 +8,22 @@ const App: React.FC = () => {
   useEffect(() => {
     // 设置默认主题
     const api = (window as any).api
+    const applyTheme = (theme: string) => {
+      document.documentElement.setAttribute('data-theme', theme)
+      document.body.setAttribute('arco-theme', theme)
+    }
     if (api?.settings) {
       api.settings.get('theme').then((theme: string) => {
         if (theme === 'light' || theme === 'dark') {
           setTheme(theme)
         } else {
-          document.documentElement.setAttribute('data-theme', 'dark')
+          applyTheme('dark')
         }
       }).catch(() => {
-        document.documentElement.setAttribute('data-theme', 'dark')
+        applyTheme('dark')
       })
     } else {
-      document.documentElement.setAttribute('data-theme', 'dark')
+      applyTheme('dark')
     }
   }, [])
 

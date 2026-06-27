@@ -21,8 +21,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'generate_write_sql',
-      description:
-        '生成需要用户确认的写操作 SQL（INSERT/UPDATE/DELETE/ALTER/DROP 等）。',
+      description: '生成需要用户确认的写操作 SQL（INSERT/UPDATE/DELETE/ALTER/DROP 等）。',
       parameters: {
         type: 'object',
         properties: {

@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import type {
   AgentConversation,
   AgentApprovalRequest,
-  AgentSettings
+  AgentSettings,
+  InspectionReport,
+  DataInsightReport
 } from '../../../shared/types'
 
 interface AgentStore {
@@ -25,6 +27,14 @@ interface AgentStore {
   // 设置
   settings: AgentSettings
 
+  // 巡检报告
+  inspectionReports: InspectionReport[]
+  inspectionLoading: boolean
+
+  // 洞察报告
+  insightReports: DataInsightReport[]
+  insightLoading: boolean
+
   // Actions
   toggleChat: () => void
   openChat: () => void
@@ -37,6 +47,10 @@ interface AgentStore {
   setIsGenerating: (v: boolean) => void
   setPendingApproval: (approval: AgentApprovalRequest | null) => void
   setSettings: (settings: AgentSettings) => void
+  setInspectionReports: (reports: InspectionReport[]) => void
+  setInspectionLoading: (v: boolean) => void
+  setInsightReports: (reports: DataInsightReport[]) => void
+  setInsightLoading: (v: boolean) => void
 }
 
 export const useAgentStore = create<AgentStore>((set) => ({
@@ -55,6 +69,10 @@ export const useAgentStore = create<AgentStore>((set) => ({
     inspectInterval: 'weekly',
     confirmLevels: ['write', 'ddl', 'dangerous']
   },
+  inspectionReports: [],
+  inspectionLoading: false,
+  insightReports: [],
+  insightLoading: false,
 
   toggleChat: () => set((s) => ({ chatOpen: !s.chatOpen })),
   openChat: () => set({ chatOpen: true }),
@@ -67,5 +85,9 @@ export const useAgentStore = create<AgentStore>((set) => ({
   resetStreamContent: () => set({ streamingContent: '' }),
   setIsGenerating: (v) => set({ isGenerating: v }),
   setPendingApproval: (approval) => set({ pendingApproval: approval }),
-  setSettings: (settings) => set({ settings })
+  setSettings: (settings) => set({ settings }),
+  setInspectionReports: (reports) => set({ inspectionReports: reports }),
+  setInspectionLoading: (v) => set({ inspectionLoading: v }),
+  setInsightReports: (reports) => set({ insightReports: reports }),
+  setInsightLoading: (v) => set({ insightLoading: v })
 }))

@@ -31,32 +31,36 @@ try {
 
   autoUpdater.on('update-available', (info: any) => {
     logger.info('Update available:', info.version)
-    dialog.showMessageBox(mainWindow!, {
-      type: 'info',
-      title: '发现新版本',
-      message: `发现新版本 ${info.version}，是否立即下载？`,
-      buttons: ['下载', '稍后提醒'],
-      defaultId: 0
-    }).then(({ response }) => {
-      if (response === 0) {
-        autoUpdater.downloadUpdate()
-      }
-    })
+    dialog
+      .showMessageBox(mainWindow!, {
+        type: 'info',
+        title: '发现新版本',
+        message: `发现新版本 ${info.version}，是否立即下载？`,
+        buttons: ['下载', '稍后提醒'],
+        defaultId: 0
+      })
+      .then(({ response }) => {
+        if (response === 0) {
+          autoUpdater.downloadUpdate()
+        }
+      })
   })
 
   autoUpdater.on('update-downloaded', () => {
     logger.info('Update downloaded')
-    dialog.showMessageBox(mainWindow!, {
-      type: 'info',
-      title: '更新已下载',
-      message: '新版本已下载完成，重启应用以安装更新',
-      buttons: ['立即重启', '稍后'],
-      defaultId: 0
-    }).then(({ response }) => {
-      if (response === 0) {
-        autoUpdater.quitAndInstall()
-      }
-    })
+    dialog
+      .showMessageBox(mainWindow!, {
+        type: 'info',
+        title: '更新已下载',
+        message: '新版本已下载完成，重启应用以安装更新',
+        buttons: ['立即重启', '稍后'],
+        defaultId: 0
+      })
+      .then(({ response }) => {
+        if (response === 0) {
+          autoUpdater.quitAndInstall()
+        }
+      })
   })
 } catch {
   // electron-updater not available in dev

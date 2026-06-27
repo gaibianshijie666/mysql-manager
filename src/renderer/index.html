@@ -1,11 +1,25 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MySQL Manager</title>
+    <!-- 在首屏渲染前应用已保存的主题，避免主题闪烁（FOUC） -->
+    <script>
+      ;(function () {
+        try {
+          // 优先用 localStorage 中缓存的主题（由切换时写入），实现首屏即正确主题
+          var cached = localStorage.getItem('mm-theme')
+          var theme = cached === 'light' || cached === 'dark' ? cached : 'dark'
+          document.documentElement.setAttribute('data-theme', theme)
+          document.body && document.body.setAttribute('arco-theme', theme)
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark')
+        }
+      })()
+    </script>
   </head>
-  <body>
+  <body arco-theme="dark">
     <div id="root"></div>
     <script type="module" src="./main.tsx"></script>
   </body>

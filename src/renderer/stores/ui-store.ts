@@ -1,5 +1,18 @@
 import { create } from 'zustand'
 
+const THEME_CACHE_KEY = 'mm-theme'
+
+/** 应用主题到 DOM，并写入 localStorage 缓存（用于首屏无闪烁） */
+function applyTheme(theme: 'light' | 'dark') {
+  document.documentElement.setAttribute('data-theme', theme)
+  document.body.setAttribute('arco-theme', theme)
+  try {
+    localStorage.setItem(THEME_CACHE_KEY, theme)
+  } catch {
+    /* ignore */
+  }
+}
+
 interface UIStore {
   theme: 'light' | 'dark'
   sidebarCollapsed: boolean
@@ -25,13 +38,13 @@ export const useUIStore = create<UIStore>((set) => ({
   toggleTheme: () =>
     set((state) => {
       const newTheme = state.theme === 'dark' ? 'light' : 'dark'
-      document.documentElement.setAttribute('data-theme', newTheme)
+      applyTheme(newTheme)
       window.api?.settings.set('theme', newTheme)
       return { theme: newTheme }
     }),
 
   setTheme: (theme) => {
-    document.documentElement.setAttribute('data-theme', theme)
+    applyTheme(theme)
     set({ theme })
   },
 

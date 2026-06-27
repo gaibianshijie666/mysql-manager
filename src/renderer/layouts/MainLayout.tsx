@@ -7,11 +7,13 @@ import Sidebar from './Sidebar'
 import Workspace from './Workspace'
 import OutputPanel from './OutputPanel'
 import StatusBar from './StatusBar'
-import AgentChat from '../components/AgentChat/AgentChat'
+import AgentChat, { AgentChatButton } from '../components/AgentChat/AgentChat'
 import { useUIStore } from '../stores/ui-store'
+import { useAgentStore } from '../stores/agent-store'
 
 const MainLayout: React.FC = () => {
   const sidebarCollapsed = useUIStore((s) => s.sidebarCollapsed)
+  const chatOpen = useAgentStore((s) => s.chatOpen)
 
   return (
     <div
@@ -29,13 +31,15 @@ const MainLayout: React.FC = () => {
       {/* 工具栏 */}
       <Toolbar />
 
-      {/* 主内容区 */}
+      {/* 主内容区：左侧边栏 + 中间工作区 + 右侧 AI 助手 */}
       <Allotment
-        defaultSizes={sidebarCollapsed ? [0, 1] : [260, 1]}
+        defaultSizes={
+          sidebarCollapsed ? (chatOpen ? [0, 1, 400] : [0, 1]) : chatOpen ? [260, 1, 400] : [260, 1]
+        }
         snap
         className="main-content-allotment"
       >
-        {/* 侧边栏 — 折叠时 visible=false 让出空间 */}
+        {/* 左侧边栏 */}
         <Allotment.Pane
           preferredSize={260}
           minSize={sidebarCollapsed ? 0 : 180}
@@ -45,17 +49,24 @@ const MainLayout: React.FC = () => {
           <Sidebar />
         </Allotment.Pane>
 
-        {/* 工作区 + 输出面板 */}
+        {/* 中间工作区 + 输出面板 */}
         <Allotment.Pane minSize={400}>
           <VerticalSplit />
         </Allotment.Pane>
+
+        {/* 右侧 AI 助手 */}
+        {chatOpen && (
+          <Allotment.Pane preferredSize={400} minSize={320} maxSize={560}>
+            <AgentChat />
+          </Allotment.Pane>
+        )}
       </Allotment>
 
       {/* 状态栏 */}
       <StatusBar />
 
-      {/* Agent 侧边对话 */}
-      <AgentChat />
+      {/* 浮动打开按钮（仅在面板关闭时显示） */}
+      {!chatOpen && <AgentChatButton />}
     </div>
   )
 }

@@ -146,11 +146,7 @@ const Toolbar: React.FC = () => {
       <div className="divider-v" />
 
       {/* Agent */}
-      <button
-        className="tb-btn"
-        title="AI 助手"
-        onClick={toggleChat}
-      >
+      <button className="tb-btn" title="AI 助手" onClick={toggleChat}>
         <Bot size={15} />
         AI 助手
       </button>

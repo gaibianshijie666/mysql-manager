@@ -47,9 +47,7 @@ const ALL_CHECKS: InspectionCheck[] = [
         status,
         value: `${count}`,
         suggestion:
-          status !== 'ok'
-            ? `累计 ${count} 条慢查询，建议开启慢查询日志并分析 TOP SQL`
-            : undefined
+          status !== 'ok' ? `累计 ${count} 条慢查询，建议开启慢查询日志并分析 TOP SQL` : undefined
       }
     }
   },
@@ -117,9 +115,7 @@ const ALL_CHECKS: InspectionCheck[] = [
         status,
         value: `${rows.length} 个未使用索引`,
         suggestion:
-          rows.length > 0
-            ? `以下索引从未被使用，考虑删除:\n${lines.join('\n')}`
-            : undefined
+          rows.length > 0 ? `以下索引从未被使用，考虑删除:\n${lines.join('\n')}` : undefined
       }
     }
   },
@@ -140,9 +136,7 @@ const ALL_CHECKS: InspectionCheck[] = [
         status,
         value: `${rows.length} 个冗余索引`,
         suggestion:
-          rows.length > 0
-            ? `以下索引为冗余索引，建议删除:\n${lines.join('\n')}`
-            : undefined
+          rows.length > 0 ? `以下索引为冗余索引，建议删除:\n${lines.join('\n')}` : undefined
       }
     }
   },
@@ -152,17 +146,13 @@ const ALL_CHECKS: InspectionCheck[] = [
     sql: `SHOW ENGINE INNODB STATUS`,
     evaluate(rows) {
       const status = (rows[0]?.Status as string) || ''
-      const deadlockSection = status.match(
-        /LATEST DETECTED DEADLOCK[\s\S]*?(?=TRANSACTIONS|$)/i
-      )
+      const deadlockSection = status.match(/LATEST DETECTED DEADLOCK[\s\S]*?(?=TRANSACTIONS|$)/i)
       const hasDeadlock = deadlockSection && deadlockSection[0].length > 100
       return {
         name: '最近死锁检测',
         status: hasDeadlock ? 'error' : 'ok',
         value: hasDeadlock ? '检测到最近有死锁' : '无最近死锁记录',
-        suggestion: hasDeadlock
-          ? '最近发生了死锁，建议检查事务隔离级别和加锁顺序'
-          : undefined
+        suggestion: hasDeadlock ? '最近发生了死锁，建议检查事务隔离级别和加锁顺序' : undefined
       }
     }
   }
@@ -212,19 +202,16 @@ const runInspectionTool: AgentTool = {
     // 健康评分 (100 - errors*15 - warnings*5, min 0)
     const healthScore = Math.max(0, 100 - errorCount * 15 - warningCount * 5)
 
-    const statusEmoji = (s: string) =>
-      s === 'ok' ? '✅' : s === 'warning' ? '⚠️' : '❌'
+    const statusEmoji = (s: string) => (s === 'ok' ? '✅' : s === 'warning' ? '⚠️' : '❌')
     const lines = items.map(
-      (item) =>
-        `${statusEmoji(item.status)} [${item.category}] ${item.name}: ${item.value}`
+      (item) => `${statusEmoji(item.status)} [${item.category}] ${item.name}: ${item.value}`
     )
     let content = `🔍 健康巡检报告\n健康评分: ${healthScore}/100\n\n${lines.join('\n')}`
 
     const suggestions = items.filter((i) => i.suggestion)
     if (suggestions.length > 0) {
       content +=
-        '\n\n💡 建议:\n' +
-        suggestions.map((i) => `[${i.category}] ${i.suggestion}`).join('\n')
+        '\n\n💡 建议:\n' + suggestions.map((i) => `[${i.category}] ${i.suggestion}`).join('\n')
     }
 
     return {

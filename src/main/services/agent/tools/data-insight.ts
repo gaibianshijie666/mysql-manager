@@ -75,9 +75,7 @@ const analyzeTableDataTool: AgentTool = {
       })
 
       if (duplicateRows.length > 0) {
-        anomalies.push(
-          `基于 (${checkCols.join(', ')}) 检测到 ${duplicateRows.length} 组重复数据`
-        )
+        anomalies.push(`基于 (${checkCols.join(', ')}) 检测到 ${duplicateRows.length} 组重复数据`)
         qualityScore -= 15
       }
 

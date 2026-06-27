@@ -3,6 +3,7 @@ import { llmService, type ChatMessage, type ToolCall } from './llm.service'
 import { buildSystemPrompt } from './prompts/system'
 import { TOOL_DEFINITIONS } from './prompts/tools'
 import { getTool, type AgentToolContext } from './tools/index'
+import { connectionService } from '../connection.service'
 import { dbGetSetting, dbSetSetting } from '../../db/local-db'
 import { IPC_CHANNELS } from '../../../shared/constants'
 import type {
@@ -10,17 +11,24 @@ import type {
   AgentConversation,
   AgentApprovalRequest,
   AgentSettings,
-  AgentToolResult
+  AgentToolResult,
+  InspectionReport,
+  DataInsightReport
 } from '../../../shared/types'
 import logger from '../../utils/logger'
 
 const SETTINGS_KEY = 'agent_settings'
 const CONVERSATIONS_KEY = 'agent_conversations'
+const INSPECTION_REPORTS_KEY = 'agent_inspection_reports'
+const INSIGHT_REPORTS_KEY = 'agent_insight_reports'
+const MAX_REPORTS = 20
 const MAX_HISTORY = 20
 
 class AgentService {
   private abortController: AbortController | null = null
   private pendingApprovals = new Map<string, { resolve: (approved: boolean) => void }>()
+  private inspectionTimer: ReturnType<typeof setInterval> | null = null
+  private mainWindow: BrowserWindow | null = null
 
   // ===== 设置管理 =====
 
@@ -302,7 +310,6 @@ class AgentService {
               const approved = await this.waitForApproval(approvalId)
               if (approved) {
                 try {
-                  const { connectionService } = await import('../connection.service')
                   const rows = await connectionService.query(
                     toolContext.connectionId,
                     toolResult.sql
@@ -357,12 +364,15 @@ class AgentService {
     return new Promise<boolean>((resolve) => {
       this.pendingApprovals.set(approvalId, { resolve })
       // 超时 5 分钟自动拒绝
-      setTimeout(() => {
-        if (this.pendingApprovals.has(approvalId)) {
-          this.pendingApprovals.delete(approvalId)
-          resolve(false)
-        }
-      }, 5 * 60 * 1000)
+      setTimeout(
+        () => {
+          if (this.pendingApprovals.has(approvalId)) {
+            this.pendingApprovals.delete(approvalId)
+            resolve(false)
+          }
+        },
+        5 * 60 * 1000
+      )
     })
   }
 
@@ -391,10 +401,7 @@ class AgentService {
 
   // ===== 构建 LLM 消息 =====
 
-  private buildLlmMessages(
-    conversation: AgentConversation,
-    _database: string
-  ): ChatMessage[] {
+  private buildLlmMessages(conversation: AgentConversation, _database: string): ChatMessage[] {
     const schemaInfo = '' // Schema 由 get_schema tool 动态获取
     const systemPrompt = buildSystemPrompt(schemaInfo)
 
@@ -432,6 +439,154 @@ class AgentService {
   }
 
   // ===== 工具方法 =====
+
+  // ===== 巡检报告管理 =====
+
+  loadInspectionReports(connectionId?: string): InspectionReport[] {
+    const raw = dbGetSetting(INSPECTION_REPORTS_KEY)
+    if (!raw) return []
+    try {
+      const all: InspectionReport[] = JSON.parse(raw)
+      if (connectionId) {
+        return all.filter((r) => r.connectionId === connectionId)
+      }
+      return all
+    } catch {
+      return []
+    }
+  }
+
+  saveInspectionReport(report: InspectionReport): void {
+    const reports = this.loadInspectionReports()
+    reports.unshift(report)
+    // 保留最近 MAX_REPORTS 条
+    const trimmed = reports.slice(0, MAX_REPORTS)
+    dbSetSetting(INSPECTION_REPORTS_KEY, JSON.stringify(trimmed))
+    logger.info(`[AgentService] inspection report saved, total=${trimmed.length}`)
+  }
+
+  async runInspection(connectionId: string, database: string): Promise<InspectionReport> {
+    const tool = getTool('run_inspection')
+    if (!tool) {
+      throw new Error('run_inspection tool not found')
+    }
+
+    const result = await tool.execute({ categories: undefined }, { connectionId, database })
+
+    const report: InspectionReport = {
+      id: this.genId(),
+      connectionId,
+      database,
+      healthScore: ((result.data as Record<string, unknown>)?.healthScore as number) ?? 0,
+      items: ((result.data as Record<string, unknown>)?.items as InspectionReport['items']) ?? [],
+      createdAt: Date.now()
+    }
+
+    this.saveInspectionReport(report)
+    return report
+  }
+
+  // ===== 洞察报告管理 =====
+
+  loadInsightReports(connectionId?: string): DataInsightReport[] {
+    const raw = dbGetSetting(INSIGHT_REPORTS_KEY)
+    if (!raw) return []
+    try {
+      const all: DataInsightReport[] = JSON.parse(raw)
+      if (connectionId) {
+        return all.filter((r) => r.connectionId === connectionId)
+      }
+      return all
+    } catch {
+      return []
+    }
+  }
+
+  saveInsightReport(report: DataInsightReport): void {
+    const reports = this.loadInsightReports()
+    reports.unshift(report)
+    const trimmed = reports.slice(0, MAX_REPORTS)
+    dbSetSetting(INSIGHT_REPORTS_KEY, JSON.stringify(trimmed))
+    logger.info(`[AgentService] insight report saved, total=${trimmed.length}`)
+  }
+
+  async analyzeTable(
+    connectionId: string,
+    database: string,
+    tableName: string
+  ): Promise<DataInsightReport> {
+    const tool = getTool('analyze_table_data')
+    if (!tool) {
+      throw new Error('analyze_table_data tool not found')
+    }
+
+    const result = await tool.execute({ table_name: tableName }, { connectionId, database })
+
+    const report: DataInsightReport = {
+      id: this.genId(),
+      connectionId,
+      database,
+      table: tableName,
+      qualityScore: ((result.data as Record<string, unknown>)?.qualityScore as number) ?? 0,
+      anomalies:
+        ((result.data as Record<string, unknown>)?.anomalies as DataInsightReport['anomalies']) ??
+        [],
+      trends:
+        ((result.data as Record<string, unknown>)?.trends as DataInsightReport['trends']) ?? [],
+      createdAt: Date.now()
+    }
+
+    this.saveInsightReport(report)
+    return report
+  }
+
+  // ===== 自动巡检调度 =====
+
+  setMainWindow(win: BrowserWindow): void {
+    this.mainWindow = win
+  }
+
+  startAutoInspection(connectionId: string, database: string): void {
+    this.stopAutoInspection()
+    const settings = this.loadSettings()
+    if (!settings.autoInspect) return
+
+    const intervalMs =
+      settings.inspectInterval === 'daily' ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000
+    logger.info(
+      `[AgentService] auto-inspection started, interval=${settings.inspectInterval}, db=${database}`
+    )
+
+    // 立即执行一次
+    this.executeAutoInspection(connectionId, database)
+
+    this.inspectionTimer = setInterval(() => {
+      this.executeAutoInspection(connectionId, database)
+    }, intervalMs)
+  }
+
+  stopAutoInspection(): void {
+    if (this.inspectionTimer) {
+      clearInterval(this.inspectionTimer)
+      this.inspectionTimer = null
+      logger.info('[AgentService] auto-inspection stopped')
+    }
+  }
+
+  private async executeAutoInspection(connectionId: string, database: string): Promise<void> {
+    try {
+      logger.info(`[AgentService] running scheduled inspection for ${database}`)
+      const report = await this.runInspection(connectionId, database)
+      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+        this.mainWindow.webContents.send(IPC_CHANNELS.AGENT_CHAT_STREAM, {
+          type: 'auto_inspection_done',
+          report
+        })
+      }
+    } catch (err: any) {
+      logger.warn(`[AgentService] auto inspection failed: ${err.message}`)
+    }
+  }
 
   private createConversation(connectionId: string, database: string): AgentConversation {
     return {

@@ -32,9 +32,9 @@ function formatResultRows(rows: Record<string, unknown>[], limit = 20): string {
   const columns = Object.keys(rows[0])
   const header = columns.join(' | ')
   const separator = columns.map(() => '---').join(' | ')
-  const dataLines = rows.slice(0, limit).map((row) =>
-    columns.map((c) => String(row[c] ?? 'NULL')).join(' | ')
-  )
+  const dataLines = rows
+    .slice(0, limit)
+    .map((row) => columns.map((c) => String(row[c] ?? 'NULL')).join(' | '))
   let text = `${header}\n${separator}\n${dataLines.join('\n')}`
   if (rows.length > limit) {
     text += `\n... 共 ${rows.length} 行（仅显示前 ${limit} 行）`
@@ -60,10 +60,7 @@ const executeSqlTool: AgentTool = {
     }
 
     try {
-      const rows = await connectionService.query<Record<string, unknown>>(
-        context.connectionId,
-        sql
-      )
+      const rows = await connectionService.query<Record<string, unknown>>(context.connectionId, sql)
       const content = `查询结果（${rows.length} 行）:\n${formatResultRows(rows)}`
       return { content, riskLevel: 'read' }
     } catch (err: any) {
@@ -126,10 +123,7 @@ const getSchemaTool: AgentTool = {
         const content = `表 \`${tableName}\` 结构:\n\n字段:\n${colLines.join('\n')}\n\n索引:\n${idxLines.join('\n') || '  无索引'}`
         return { content, riskLevel: 'read' }
       } else {
-        const tables = await metadataService.listTables(
-          context.connectionId,
-          context.database
-        )
+        const tables = await metadataService.listTables(context.connectionId, context.database)
         const lines = tables.map(
           (t) =>
             `  ${t.name} (${t.engine}, ${t.rowCount} 行, ${t.dataSize})${t.comment ? ` — ${t.comment}` : ''}`

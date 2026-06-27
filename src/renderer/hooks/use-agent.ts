@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAgentStore } from '../stores/agent-store'
-import type { AgentSettings } from '../../shared/types'
+import type { AgentSettings, InspectionReport, DataInsightReport } from '../../shared/types'
 
 /**
  * Agent Hook — 封装 Agent 的发送消息、审批、设置等操作
@@ -136,6 +136,62 @@ export function useAgent() {
     [getApi, loadConversations]
   )
 
+  // 加载巡检报告
+  const loadInspectionReports = useCallback(
+    async (connectionId?: string) => {
+      const api = getApi()
+      const reports = await api.getInspectionReports(connectionId)
+      store.setInspectionReports(reports || [])
+    },
+    [getApi]
+  )
+
+  // 执行巡检
+  const runInspection = useCallback(
+    async (connectionId: string, database: string): Promise<InspectionReport> => {
+      const api = getApi()
+      store.setInspectionLoading(true)
+      try {
+        const report = await api.inspect(connectionId, database)
+        await loadInspectionReports()
+        return report
+      } finally {
+        store.setInspectionLoading(false)
+      }
+    },
+    [getApi, loadInspectionReports]
+  )
+
+  // 加载洞察报告
+  const loadInsightReports = useCallback(
+    async (connectionId?: string) => {
+      const api = getApi()
+      const reports = await api.getInsightReports(connectionId)
+      store.setInsightReports(reports || [])
+    },
+    [getApi]
+  )
+
+  // 执行数据洞察
+  const runInsight = useCallback(
+    async (
+      connectionId: string,
+      database: string,
+      tableName: string
+    ): Promise<DataInsightReport> => {
+      const api = getApi()
+      store.setInsightLoading(true)
+      try {
+        const report = await api.analyzeTable(connectionId, database, tableName)
+        await loadInsightReports()
+        return report
+      } finally {
+        store.setInsightLoading(false)
+      }
+    },
+    [getApi, loadInsightReports]
+  )
+
   return {
     ...store,
     sendMessage,
@@ -145,6 +201,10 @@ export function useAgent() {
     loadConversations,
     loadSettings,
     saveSettings,
-    deleteConversation
+    deleteConversation,
+    loadInspectionReports,
+    runInspection,
+    loadInsightReports,
+    runInsight
   }
 }
