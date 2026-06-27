@@ -1,24 +1,42 @@
-import { connectionService } from '../connection.service'
-import { metadataService } from '../metadata.service'
+import { connectionService } from '../../connection.service'
+import { metadataService } from '../../metadata.service'
 import { registerTool, type AgentTool } from './index'
 import type { AgentToolResult, RiskLevel } from '../../../../shared/types'
-import logger from '../../utils/logger'
+import logger from '../../../utils/logger'
+
+/**
+ * 去除 SQL 前导注释与空白，便于识别首个关键字。
+ * 注意：这是用于风险分级的最优努力解析，写操作最终仍由用户审批兜底。
+ */
+function stripSqlComments(sql: string): string {
+  return sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|\s)--[^\n]*/g, ' ')
+    .replace(/(^|\s)#[^\n]*/g, ' ')
+    .trim()
+}
 
 /**
  * 检测 SQL 风险等级
  */
 function detectRiskLevel(sql: string): RiskLevel {
-  const normalized = sql.trim().toUpperCase()
-  if (/^\s*(SELECT|SHOW|EXPLAIN|DESCRIBE|DESC)\s/i.test(normalized)) {
+  const head = stripSqlComments(sql).toUpperCase()
+  if (!head) return 'read'
+
+  // 只读：普通查询、CTE(WITH)、SHOW、EXPLAIN、TABLE、VALUES 等
+  if (/^(WITH|SELECT|SHOW|EXPLAIN|DESCRIBE|DESC|TABLE|VALUES)\b/.test(head)) {
     return 'read'
   }
-  if (/^\s*(INSERT|UPDATE|DELETE|REPLACE)\s/i.test(normalized)) {
+  // 写数据
+  if (/^(INSERT|UPDATE|DELETE|REPLACE|LOAD\s+DATA|MERGE)\b/.test(head)) {
     return 'write'
   }
-  if (/^\s*(TRUNCATE|DROP\s+DATABASE)/i.test(normalized)) {
+  // 极危：清空表 / 删库
+  if (/^(TRUNCATE|DROP\s+(DATABASE|SCHEMA))\b/.test(head)) {
     return 'dangerous'
   }
-  if (/^\s*(CREATE|ALTER|DROP|RENAME)\s/i.test(normalized)) {
+  // 结构变更
+  if (/^(CREATE|ALTER|DROP|RENAME|GRANT|REVOKE)\b/.test(head)) {
     return 'ddl'
   }
   return 'write'
@@ -117,7 +135,7 @@ const getSchemaTool: AgentTool = {
         )
         const idxLines = indexes.map(
           (idx) =>
-            `  INDEX ${idx.name} (${idx.columns.join(', ')})${idx.comment ? ` COMMENT '${idx.comment}'` : ''}`
+            `  INDEX ${idx.name} (${idx.columns.join(', ')})${idx.isUnique ? ' UNIQUE' : ''}${idx.isPrimary ? ' PRIMARY' : ''}`
         )
 
         const content = `表 \`${tableName}\` 结构:\n\n字段:\n${colLines.join('\n')}\n\n索引:\n${idxLines.join('\n') || '  无索引'}`

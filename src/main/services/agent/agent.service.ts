@@ -3,8 +3,15 @@ import { llmService, type ChatMessage, type ToolCall } from './llm.service'
 import { buildSystemPrompt } from './prompts/system'
 import { TOOL_DEFINITIONS } from './prompts/tools'
 import { getTool, type AgentToolContext } from './tools/index'
+// 副作用导入：触发各 tool 模块的 registerTool 自注册（必须在 ./tools/index 之后，确保注册表已就绪）
+import './tools/sql-generator'
+import './tools/sql-optimizer'
+import './tools/inspector'
+import './tools/data-insight'
 import { connectionService } from '../connection.service'
+import { metadataService } from '../metadata.service'
 import { dbGetSetting, dbSetSetting } from '../../db/local-db'
+import { encrypt, decrypt } from '../../utils/crypto'
 import { IPC_CHANNELS } from '../../../shared/constants'
 import type {
   AgentMessage,
@@ -23,41 +30,68 @@ const INSPECTION_REPORTS_KEY = 'agent_inspection_reports'
 const INSIGHT_REPORTS_KEY = 'agent_insight_reports'
 const MAX_REPORTS = 20
 const MAX_HISTORY = 20
+const MAX_STORED_MESSAGES = 100
+const MAX_CONVERSATIONS = 50
+const SCHEMA_CACHE_TTL = 5 * 60 * 1000
+const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000
+
+type ApprovalDecision = 'approved' | 'rejected' | 'timeout'
+
+interface AgentLoopStats {
+  totalTokens: number
+  iterations: number
+}
 
 class AgentService {
   private abortController: AbortController | null = null
   private pendingApprovals = new Map<string, { resolve: (approved: boolean) => void }>()
   private inspectionTimer: ReturnType<typeof setInterval> | null = null
   private mainWindow: BrowserWindow | null = null
+  private schemaCache = new Map<string, { summary: string; ts: number }>()
 
   // ===== 设置管理 =====
 
+  private defaultSettings(): AgentSettings {
+    return {
+      apiKey: '',
+      model: 'deepseek-chat',
+      autoInspect: false,
+      inspectInterval: 'weekly',
+      confirmLevels: ['write', 'ddl', 'dangerous'],
+      maxIterations: 10,
+      temperature: 0.1
+    }
+  }
+
   loadSettings(): AgentSettings {
     const raw = dbGetSetting(SETTINGS_KEY)
-    if (!raw) {
-      return {
-        apiKey: '',
-        model: 'deepseek-chat',
-        autoInspect: false,
-        inspectInterval: 'weekly',
-        confirmLevels: ['write', 'ddl', 'dangerous']
-      }
-    }
+    if (!raw) return this.defaultSettings()
     try {
-      return JSON.parse(raw)
-    } catch {
-      return {
-        apiKey: '',
-        model: 'deepseek-chat',
-        autoInspect: false,
-        inspectInterval: 'weekly',
-        confirmLevels: ['write', 'ddl', 'dangerous']
+      const parsed = JSON.parse(raw) as AgentSettings
+      // 解密 apiKey（兼容历史明文：解密失败则视为明文，下次保存时再加密）
+      if (parsed.apiKey) {
+        try {
+          parsed.apiKey = decrypt(parsed.apiKey)
+        } catch {
+          // 历史明文，保持原样
+        }
       }
+      return { ...this.defaultSettings(), ...parsed }
+    } catch {
+      return this.defaultSettings()
     }
   }
 
   saveSettings(settings: AgentSettings): void {
-    dbSetSetting(SETTINGS_KEY, JSON.stringify(settings))
+    const toStore: AgentSettings = { ...settings }
+    if (toStore.apiKey) {
+      try {
+        toStore.apiKey = encrypt(toStore.apiKey)
+      } catch (err: any) {
+        logger.warn(`[AgentService] apiKey 加密失败，按明文存储: ${err.message}`)
+      }
+    }
+    dbSetSetting(SETTINGS_KEY, JSON.stringify(toStore))
     logger.info('[AgentService] settings saved')
   }
 
@@ -160,9 +194,11 @@ class AgentService {
     // 创建 AbortController
     this.abortController = new AbortController()
 
+    let stats: AgentLoopStats = { totalTokens: 0, iterations: 0 }
+
     try {
       // 运行 Agent 循环
-      await this.agentLoop(mainWindow, conversation, assistantMessage, {
+      stats = await this.agentLoop(mainWindow, conversation, assistantMessage, {
         connectionId,
         database,
         settings
@@ -174,6 +210,14 @@ class AgentService {
         conversationId,
         message: assistantMessage
       })
+
+      if (stats.totalTokens > 0) {
+        mainWindow.webContents.send(IPC_CHANNELS.AGENT_CHAT_STREAM, {
+          type: 'usage',
+          conversationId,
+          usage: { totalTokens: stats.totalTokens, iterations: stats.iterations }
+        })
+      }
     } catch (err: any) {
       if (err.name === 'AbortError') {
         assistantMessage.content += '\n\n⏹ 生成已停止。'
@@ -188,7 +232,8 @@ class AgentService {
       })
     } finally {
       this.abortController = null
-      // 保存对话
+      // 限制单对话消息数，避免无界增长
+      conversation.messages = trimMessages(conversation.messages, MAX_STORED_MESSAGES)
       conversation.updatedAt = Date.now()
       if (!conversation.title && message.length > 0) {
         conversation.title = message.slice(0, 30)
@@ -200,6 +245,8 @@ class AgentService {
       } else {
         conversations.push(conversation)
       }
+      // 限制对话总数，淘汰最久未更新的
+      conversations = trimConversations(conversations, MAX_CONVERSATIONS)
       this.saveConversations(conversations)
     }
 
@@ -213,20 +260,25 @@ class AgentService {
     conversation: AgentConversation,
     assistantMessage: AgentMessage,
     ctx: { connectionId: string; database: string; settings: AgentSettings }
-  ): Promise<void> {
+  ): Promise<AgentLoopStats> {
     const toolContext: AgentToolContext = {
       connectionId: ctx.connectionId,
       database: ctx.database
     }
 
-    const maxIterations = 10
+    const maxIterations = ctx.settings.maxIterations ?? 10
+    const temperature = ctx.settings.temperature ?? 0.1
     let iteration = 0
+    let totalTokens = 0
+
+    // 预取 schema 概要注入 system prompt，减少每轮 get_schema 往返
+    const schemaSummary = await this.getSchemaSummary(ctx.connectionId, ctx.database)
 
     while (iteration < maxIterations) {
       iteration++
 
       // 构建消息
-      const messages = this.buildLlmMessages(conversation, ctx.database)
+      const messages = this.buildLlmMessages(conversation, schemaSummary)
 
       // 调用 LLM（流式）
       let content = ''
@@ -237,7 +289,8 @@ class AgentService {
           messages,
           tools: TOOL_DEFINITIONS,
           apiKey: ctx.settings.apiKey,
-          model: ctx.settings.model
+          model: ctx.settings.model,
+          temperature
         },
         (chunk) => {
           if (chunk.type === 'content' && chunk.content) {
@@ -252,6 +305,9 @@ class AgentService {
           if (chunk.type === 'tool_call' && chunk.toolCall) {
             toolCalls.push(chunk.toolCall)
           }
+          if (chunk.type === 'done' && chunk.usage) {
+            totalTokens += chunk.usage.totalTokens
+          }
         },
         this.abortController?.signal
       )
@@ -263,19 +319,29 @@ class AgentService {
         break
       }
 
-      // 先保存当前 assistant 消息（含 tool_calls）
+      // 保存当前 assistant 消息（含完整 tool_calls，用于正确回放，避免 API 400）
       const toolCallMessage: AgentMessage = {
         id: assistantMessage.id,
         role: 'assistant',
-        content: content,
+        content,
         timestamp: Date.now(),
-        toolCallId: toolCalls[0]?.id,
-        toolName: toolCalls[0]?.function?.name
+        toolCalls: toolCalls.map((tc) => ({
+          id: tc.id,
+          name: tc.function.name,
+          arguments: tc.function.arguments
+        }))
       }
       conversation.messages.push(toolCallMessage)
 
       // 执行 tool_calls
       for (const tc of toolCalls) {
+        // 通知前端工具开始执行（前端可展示"正在执行 X..."进度）
+        mainWindow.webContents.send(IPC_CHANNELS.AGENT_CHAT_STREAM, {
+          type: 'tool_start',
+          conversationId: conversation.id,
+          toolName: tc.function.name
+        })
+
         let toolArgs: Record<string, unknown>
         try {
           toolArgs = JSON.parse(tc.function.arguments || '{}')
@@ -291,14 +357,16 @@ class AgentService {
 
           // 如果有待审批的写操作 SQL
           if (toolResult.sql && toolResult.riskLevel && toolResult.riskLevel !== 'read') {
-            const needsApproval = ctx.settings.confirmLevels?.includes(toolResult.riskLevel)
+            const needsApproval = (ctx.settings.confirmLevels ?? []).includes(toolResult.riskLevel)
             if (needsApproval) {
               const approvalId = this.genId()
               const approval: AgentApprovalRequest = {
                 id: approvalId,
                 sql: toolResult.sql,
                 riskLevel: toolResult.riskLevel,
-                explanation: toolResult.content
+                explanation: toolResult.content,
+                estimatedRows: (toolResult.data as { estimatedRows?: number } | undefined)
+                  ?.estimatedRows
               }
               mainWindow.webContents.send(IPC_CHANNELS.AGENT_CHAT_STREAM, {
                 type: 'approval',
@@ -306,18 +374,26 @@ class AgentService {
                 approval
               })
 
-              // 等待审批结果
-              const approved = await this.waitForApproval(approvalId)
-              if (approved) {
+              // 等待审批结果（区分"拒绝"与"超时"）
+              const decision = await this.waitForApproval(approvalId)
+              if (decision === 'approved') {
                 try {
-                  const rows = await connectionService.query(
+                  const result = await connectionService.executeWrite(
                     toolContext.connectionId,
                     toolResult.sql
                   )
-                  toolResult.content += `\n\n✅ 已执行，影响 ${rows.length} 行。`
+                  const scope =
+                    result.statements > 1 ? `（${result.statements} 条语句，事务提交）` : ''
+                  toolResult.content += `\n\n✅ 已执行${scope}，影响 ${result.affectedRows} 行。`
+                  // DDL/DROP 改变了 schema，清除缓存
+                  if (toolResult.riskLevel === 'ddl' || toolResult.riskLevel === 'dangerous') {
+                    this.invalidateSchemaCache(toolContext.connectionId, toolContext.database)
+                  }
                 } catch (err: any) {
                   toolResult.content += `\n\n❌ 执行失败: ${err.message}`
                 }
+              } else if (decision === 'timeout') {
+                toolResult.content += '\n\n⏱ 审批超时（5 分钟未响应），未执行。'
               } else {
                 toolResult.content += '\n\n🚫 用户已拒绝执行。'
               }
@@ -356,22 +432,30 @@ class AgentService {
       assistantMessage.content = ''
       assistantMessage.timestamp = Date.now()
     }
+
+    if (iteration >= maxIterations) {
+      logger.warn(`[AgentService] reached max iterations (${maxIterations})`)
+    }
+
+    return { totalTokens, iterations: iteration }
   }
 
   // ===== 审批机制 =====
 
-  private waitForApproval(approvalId: string): Promise<boolean> {
-    return new Promise<boolean>((resolve) => {
-      this.pendingApprovals.set(approvalId, { resolve })
-      // 超时 5 分钟自动拒绝
+  private waitForApproval(approvalId: string): Promise<ApprovalDecision> {
+    return new Promise<ApprovalDecision>((resolve) => {
+      this.pendingApprovals.set(approvalId, {
+        resolve: (approved: boolean) => resolve(approved ? 'approved' : 'rejected')
+      })
+      // 超时自动判定为 timeout（区别于用户主动拒绝）
       setTimeout(
         () => {
           if (this.pendingApprovals.has(approvalId)) {
             this.pendingApprovals.delete(approvalId)
-            resolve(false)
+            resolve('timeout')
           }
         },
-        5 * 60 * 1000
+        APPROVAL_TIMEOUT_MS
       )
     })
   }
@@ -401,21 +485,32 @@ class AgentService {
 
   // ===== 构建 LLM 消息 =====
 
-  private buildLlmMessages(conversation: AgentConversation, _database: string): ChatMessage[] {
-    const schemaInfo = '' // Schema 由 get_schema tool 动态获取
+  private buildLlmMessages(conversation: AgentConversation, schemaInfo: string): ChatMessage[] {
     const systemPrompt = buildSystemPrompt(schemaInfo)
-
     const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt }]
 
     // 取最近 MAX_HISTORY 条消息
-    const recentMessages = conversation.messages.slice(-MAX_HISTORY)
+    let recentMessages = conversation.messages.slice(-MAX_HISTORY)
+    // 跳过开头孤立的 tool 消息（tool 消息前必须有 assistant tool_calls，否则 API 报错）
+    while (recentMessages.length > 0 && recentMessages[0].role === 'tool') {
+      recentMessages = recentMessages.slice(1)
+    }
 
     for (const msg of recentMessages) {
       if (msg.role === 'user') {
         messages.push({ role: 'user', content: msg.content })
       } else if (msg.role === 'assistant') {
         const chatMsg: ChatMessage = { role: 'assistant', content: msg.content }
-        if (msg.toolCallId) {
+        if (msg.toolCalls && msg.toolCalls.length > 0) {
+          chatMsg.tool_calls = msg.toolCalls.map(
+            (tc): ToolCall => ({
+              id: tc.id,
+              type: 'function',
+              function: { name: tc.name, arguments: tc.arguments || '{}' }
+            })
+          )
+        } else if (msg.toolCallId) {
+          // 兼容历史消息（旧格式只存了单个 id/name）
           chatMsg.tool_calls = [
             {
               id: msg.toolCallId,
@@ -438,7 +533,42 @@ class AgentService {
     return messages
   }
 
-  // ===== 工具方法 =====
+  // ===== Schema 缓存（注入 system prompt，减少 get_schema 往返） =====
+
+  private async getSchemaSummary(connectionId: string, database: string): Promise<string> {
+    const key = `${connectionId}|${database}`
+    const cached = this.schemaCache.get(key)
+    if (cached && Date.now() - cached.ts < SCHEMA_CACHE_TTL) {
+      return cached.summary
+    }
+    try {
+      const tables = await metadataService.listTables(connectionId, database)
+      const summary = tables.length
+        ? `数据库 \`${database}\` 共 ${tables.length} 张表: ${tables.map((t) => t.name).join(', ')}`
+        : ''
+      this.schemaCache.set(key, { summary, ts: Date.now() })
+      return summary
+    } catch (err: any) {
+      logger.warn(`[AgentService] schema prefetch failed: ${err.message}`)
+      return ''
+    }
+  }
+
+  /** 表结构变更后调用，清除对应连接的 schema 缓存。 */
+  invalidateSchemaCache(connectionId?: string, database?: string): void {
+    if (!connectionId) {
+      this.schemaCache.clear()
+      return
+    }
+    if (database) {
+      this.schemaCache.delete(`${connectionId}|${database}`)
+    } else {
+      const prefix = `${connectionId}|`
+      for (const k of [...this.schemaCache.keys()]) {
+        if (k.startsWith(prefix)) this.schemaCache.delete(k)
+      }
+    }
+  }
 
   // ===== 巡检报告管理 =====
 
@@ -521,18 +651,16 @@ class AgentService {
     }
 
     const result = await tool.execute({ table_name: tableName }, { connectionId, database })
+    const data = (result.data as Record<string, unknown>) ?? {}
 
     const report: DataInsightReport = {
       id: this.genId(),
       connectionId,
       database,
       table: tableName,
-      qualityScore: ((result.data as Record<string, unknown>)?.qualityScore as number) ?? 0,
-      anomalies:
-        ((result.data as Record<string, unknown>)?.anomalies as DataInsightReport['anomalies']) ??
-        [],
-      trends:
-        ((result.data as Record<string, unknown>)?.trends as DataInsightReport['trends']) ?? [],
+      qualityScore: (data.qualityScore as number) ?? 0,
+      anomalies: (data.anomalies as DataInsightReport['anomalies']) ?? [],
+      trends: (data.trends as DataInsightReport['trends']) ?? [],
       createdAt: Date.now()
     }
 
@@ -603,6 +731,29 @@ class AgentService {
   private genId(): string {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
   }
+}
+
+/**
+ * 裁剪消息列表，保留最近 limit 条，并确保起始不是孤立的 tool 消息。
+ */
+function trimMessages(messages: AgentMessage[], limit: number): AgentMessage[] {
+  if (messages.length <= limit) return messages
+  let trimmed = messages.slice(-limit)
+  while (trimmed.length > 0 && trimmed[0].role === 'tool') {
+    trimmed = trimmed.slice(1)
+  }
+  return trimmed
+}
+
+/**
+ * 裁剪对话列表，按 updatedAt 淘汰最旧的，保留最近 limit 条。
+ */
+function trimConversations(conversations: AgentConversation[], limit: number): AgentConversation[] {
+  if (conversations.length <= limit) return conversations
+  return [...conversations]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, limit)
+    .sort((a, b) => a.updatedAt - b.updatedAt)
 }
 
 export const agentService = new AgentService()

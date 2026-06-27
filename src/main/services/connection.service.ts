@@ -1,4 +1,4 @@
-import mysql, { Pool, PoolOptions } from 'mysql2/promise'
+import mysql, { Pool, PoolOptions, ResultSetHeader } from 'mysql2/promise'
 import {
   dbListConnections,
   dbGetConnection,
@@ -228,6 +228,115 @@ class ConnectionService {
     }
     const [rows] = await pool.execute(sql, params as any[])
     return rows as T[]
+  }
+
+  /**
+   * 执行写操作 SQL（INSERT/UPDATE/DELETE/DDL），返回影响行数等信息。
+   * 支持多条语句：自动包裹在事务中，任一失败则回滚。
+   */
+  async executeWrite(
+    connectionId: string,
+    sql: string
+  ): Promise<{ affectedRows: number; insertId: number; changedRows: number; statements: number }> {
+    const pool = this.pools.get(connectionId)
+    if (!pool) {
+      throw new Error(`Connection ${connectionId} not established`)
+    }
+
+    const statements = this.splitSqlStatements(sql)
+    if (statements.length === 0) {
+      throw new Error('空的 SQL')
+    }
+
+    const toHeader = (result: unknown): ResultSetHeader => {
+      // 写操作返回 ResultSetHeader；极少数情况（如 CALL）返回数组
+      return (Array.isArray(result) ? (result as unknown[])[0] : result) as ResultSetHeader
+    }
+
+    // 单条语句直接执行
+    if (statements.length === 1) {
+      const [result] = await pool.query(statements[0])
+      const rs = toHeader(result)
+      return {
+        affectedRows: rs?.affectedRows ?? 0,
+        insertId: rs?.insertId ?? 0,
+        changedRows: rs?.changedRows ?? 0,
+        statements: 1
+      }
+    }
+
+    // 多条语句：事务包裹逐条执行
+    const conn = await pool.getConnection()
+    let affectedRows = 0
+    let changedRows = 0
+    let insertId = 0
+    try {
+      await conn.query('START TRANSACTION')
+      for (const stmt of statements) {
+        const [result] = await conn.query(stmt)
+        const rs = toHeader(result)
+        affectedRows += rs?.affectedRows ?? 0
+        changedRows += rs?.changedRows ?? 0
+        if (rs?.insertId) insertId = rs.insertId
+      }
+      await conn.query('COMMIT')
+      return { affectedRows, insertId, changedRows, statements: statements.length }
+    } catch (err) {
+      await conn.query('ROLLBACK').catch(() => {})
+      throw err
+    } finally {
+      conn.release()
+    }
+  }
+
+  /**
+   * 简单按分号拆分 SQL 语句，跳过字符串字面量与行注释中的分号。
+   * 注意：不支持存储过程/触发器等含 DELIMITER 变更的复杂场景。
+   */
+  private splitSqlStatements(sql: string): string[] {
+    const trimmed = sql.trim().replace(/;\s*$/, '')
+    if (!trimmed) return []
+
+    const result: string[] = []
+    let current = ''
+    let inSingle = false
+    let inDouble = false
+    let inLineComment = false
+
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i]
+      const prev = trimmed[i - 1]
+
+      if (inLineComment) {
+        if (ch === '\n') inLineComment = false
+        current += ch
+        continue
+      }
+
+      if (!inSingle && !inDouble && ch === '-' && trimmed[i + 1] === '-') {
+        inLineComment = true
+        current += ch
+        continue
+      }
+
+      if (ch === "'" && prev !== '\\' && !inDouble) {
+        inSingle = !inSingle
+      } else if (ch === '"' && prev !== '\\' && !inSingle) {
+        inDouble = !inDouble
+      }
+
+      if (ch === ';' && !inSingle && !inDouble) {
+        const stmt = current.trim()
+        if (stmt) result.push(stmt)
+        current = ''
+      } else {
+        current += ch
+      }
+    }
+
+    const last = current.trim()
+    if (last) result.push(last)
+    return result
   }
 
   isConnected(id: string): boolean {

@@ -1,7 +1,7 @@
-import { connectionService } from '../connection.service'
+import { connectionService } from '../../connection.service'
 import { registerTool, type AgentTool } from './index'
 import type { AgentToolResult } from '../../../../shared/types'
-import logger from '../../utils/logger'
+import logger from '../../../utils/logger'
 
 /**
  * Tool 4: analyze_query_plan — 分析 SQL 执行计划

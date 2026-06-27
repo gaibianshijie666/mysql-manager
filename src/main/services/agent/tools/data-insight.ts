@@ -1,8 +1,57 @@
-import { connectionService } from '../connection.service'
-import { metadataService } from '../metadata.service'
+import { connectionService } from '../../connection.service'
+import { metadataService } from '../../metadata.service'
 import { registerTool, type AgentTool } from './index'
-import type { AgentToolResult } from '../../../../shared/types'
-import logger from '../../utils/logger'
+import type { AgentToolResult, DataAnomaly, DataTrend } from '../../../../shared/types'
+import logger from '../../../utils/logger'
+
+interface ColumnMeta {
+  name: string
+  type: string
+}
+
+/**
+ * 趋势分析：基于首个时间类型列，按天聚合近 30 天数据，判断升降趋势。
+ */
+async function detectTrends(
+  connectionId: string,
+  tableName: string,
+  columns: ColumnMeta[]
+): Promise<DataTrend[]> {
+  const trends: DataTrend[] = []
+  const timeCol = columns.find((c) => /date|time|year/i.test(c.type))
+  if (!timeCol) return trends
+
+  try {
+    const trendSql = `SELECT DATE(\`${timeCol.name}\`) AS d, COUNT(*) AS cnt
+      FROM \`${tableName}\`
+      WHERE \`${timeCol.name}\` IS NOT NULL
+        AND \`${timeCol.name}\` >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+      GROUP BY DATE(\`${timeCol.name}\`)
+      ORDER BY d ASC
+      LIMIT 30`
+    const trendRows = await connectionService.query<Record<string, unknown>>(
+      connectionId,
+      trendSql
+    )
+    if (trendRows.length >= 2) {
+      const half = Math.floor(trendRows.length / 2)
+      const firstHalf = trendRows.slice(0, half).reduce((s, r) => s + Number(r.cnt || 0), 0)
+      const secondHalf = trendRows.slice(half).reduce((s, r) => s + Number(r.cnt || 0), 0)
+      const ratio = firstHalf > 0 ? (secondHalf - firstHalf) / firstHalf : 0
+      const direction: DataTrend['direction'] =
+        ratio > 0.15 ? 'up' : ratio < -0.15 ? 'down' : 'stable'
+      const directionText = direction === 'up' ? '上升' : direction === 'down' ? '下降' : '平稳'
+      trends.push({
+        column: timeCol.name,
+        direction,
+        description: `近 30 天按天聚合，前半段 ${firstHalf} 行 / 后半段 ${secondHalf} 行，趋势${directionText}（变化 ${ratio > 0 ? '+' : ''}${(ratio * 100).toFixed(1)}%）`
+      })
+    }
+  } catch (err: any) {
+    logger.warn(`[analyze_table_data] trend analysis failed: ${err.message}`)
+  }
+  return trends
+}
 
 /**
  * Tool 6: analyze_table_data — 数据洞察
@@ -58,7 +107,7 @@ const analyzeTableDataTool: AgentTool = {
       )
 
       // 5. 汇总分析
-      const anomalies: string[] = []
+      const anomalies: DataAnomaly[] = []
       let qualityScore = 100
 
       const columnStats = columnNames.map((col) => {
@@ -67,7 +116,12 @@ const analyzeTableDataTool: AgentTool = {
         const distinctCount = Number(stats[`${col}_distinct`] || 0)
 
         if (nullCount > 0 && Number(nullRate) > 50) {
-          anomalies.push(`列 \`${col}\` NULL 率 ${nullRate}%，超过 50%`)
+          anomalies.push({
+            type: 'null_excess',
+            description: `列 \`${col}\` NULL 率 ${nullRate}%，超过 50%`,
+            column: col,
+            count: nullCount
+          })
           qualityScore -= 10
         }
 
@@ -75,26 +129,37 @@ const analyzeTableDataTool: AgentTool = {
       })
 
       if (duplicateRows.length > 0) {
-        anomalies.push(`基于 (${checkCols.join(', ')}) 检测到 ${duplicateRows.length} 组重复数据`)
+        anomalies.push({
+          type: 'duplicate',
+          description: `基于 (${checkCols.join(', ')}) 检测到 ${duplicateRows.length} 组重复数据`,
+          count: duplicateRows.length
+        })
         qualityScore -= 15
       }
 
       qualityScore = Math.max(0, qualityScore)
+
+      // 6. 趋势分析
+      const trends = await detectTrends(connectionId, tableName, columns as ColumnMeta[])
 
       let content = `📊 表 \`${tableName}\` 数据洞察\n\n`
       content += `总行数: ${totalRows}\n数据质量评分: ${qualityScore}/100\n\n`
       content += `列统计:\n${columnStats.join('\n')}`
 
       if (anomalies.length > 0) {
-        content += `\n\n⚠️ 发现问题:\n${anomalies.map((a) => `  - ${a}`).join('\n')}`
+        content += `\n\n⚠️ 发现问题:\n${anomalies.map((a) => `  - ${a.description}`).join('\n')}`
       } else {
         content += '\n\n✅ 未发现明显数据异常。'
+      }
+
+      if (trends.length > 0) {
+        content += `\n\n📈 趋势:\n${trends.map((t) => `  - ${t.description}`).join('\n')}`
       }
 
       return {
         content,
         riskLevel: 'read',
-        data: { totalRows, qualityScore, anomalies } as Record<string, unknown>
+        data: { totalRows, qualityScore, anomalies, trends } as Record<string, unknown>
       }
     } catch (err: any) {
       logger.error(`[analyze_table_data] error: ${err.message}`)

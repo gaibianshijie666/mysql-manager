@@ -54,14 +54,15 @@ class LlmService {
     apiKey: string
     model: string
     maxTokens?: number
+    temperature?: number
   }): Promise<LlmResponse> {
-    const { messages, tools, apiKey, model, maxTokens = 4096 } = params
+    const { messages, tools, apiKey, model, maxTokens = 4096, temperature = 0.1 } = params
 
     const body: Record<string, unknown> = {
       model,
       messages,
       max_tokens: maxTokens,
-      temperature: 0.1
+      temperature
     }
 
     if (tools && tools.length > 0) {
@@ -84,7 +85,7 @@ class LlmService {
         throw new Error(`DeepSeek API error ${response.status}: ${errorText}`)
       }
 
-      const data = await response.json()
+      const data: any = await response.json()
       const choice = data.choices?.[0]
 
       return {
@@ -110,18 +111,21 @@ class LlmService {
       apiKey: string
       model: string
       maxTokens?: number
+      temperature?: number
     },
     onChunk: (chunk: StreamChunk) => void,
     signal?: AbortSignal
   ): Promise<void> {
-    const { messages, tools, apiKey, model, maxTokens = 4096 } = params
+    const { messages, tools, apiKey, model, maxTokens = 4096, temperature = 0.1 } = params
 
     const body: Record<string, unknown> = {
       model,
       messages,
       max_tokens: maxTokens,
-      temperature: 0.1,
-      stream: true
+      temperature,
+      stream: true,
+      // 让 DeepSeek 在流的末尾返回 usage 统计
+      stream_options: { include_usage: true }
     }
 
     if (tools && tools.length > 0) {
@@ -129,20 +133,24 @@ class LlmService {
       body.tool_choice = 'auto'
     }
 
-    const response = await fetch(this.baseUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify(body),
-      signal
-    })
+    // 仅对"建立连接 + 状态码校验"做重试；流式读取阶段不再重试，避免重复输出
+    const response = await this.withRetry(async () => {
+      const res = await fetch(this.baseUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(body),
+        signal
+      })
 
-    if (!response.ok) {
-      const errorText = await response.text()
-      throw new Error(`DeepSeek API error ${response.status}: ${errorText}`)
-    }
+      if (!res.ok) {
+        const errorText = await res.text()
+        throw new Error(`DeepSeek API error ${res.status}: ${errorText}`)
+      }
+      return res
+    })
 
     const reader = response.body?.getReader()
     if (!reader) throw new Error('No response body')
@@ -173,29 +181,30 @@ class LlmService {
           try {
             const data = JSON.parse(trimmed.slice(6))
             const choice = data.choices?.[0]
-            if (!choice) continue
+            if (choice) {
+              const delta = choice.delta
+              if (delta?.content) {
+                onChunk({ type: 'content', content: delta.content })
+              }
 
-            const delta = choice.delta
-            if (delta?.content) {
-              onChunk({ type: 'content', content: delta.content })
-            }
-
-            if (delta?.tool_calls) {
-              for (const tc of delta.tool_calls) {
-                onChunk({
-                  type: 'tool_call',
-                  toolCall: {
-                    id: tc.id || '',
-                    type: 'function',
-                    function: {
-                      name: tc.function?.name || '',
-                      arguments: tc.function?.arguments || ''
+              if (delta?.tool_calls) {
+                for (const tc of delta.tool_calls) {
+                  onChunk({
+                    type: 'tool_call',
+                    toolCall: {
+                      id: tc.id || '',
+                      type: 'function',
+                      function: {
+                        name: tc.function?.name || '',
+                        arguments: tc.function?.arguments || ''
+                      }
                     }
-                  }
-                })
+                  })
+                }
               }
             }
 
+            // usage 通常出现在最后一帧（choices 为空数组），需独立处理
             if (data.usage) {
               onChunk({
                 type: 'done',
@@ -217,6 +226,19 @@ class LlmService {
   }
 
   /**
+   * 判断错误是否值得重试（429 限流 / 5xx 服务端 / 常见网络错误）
+   */
+  private isRetryableError(err: unknown): boolean {
+    const msg = err instanceof Error ? err.message : String(err)
+    const statusMatch = msg.match(/DeepSeek API error (\d+)/)
+    if (statusMatch) {
+      const status = Number(statusMatch[1])
+      return status === 429 || status >= 500
+    }
+    return /ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|network|timeout/i.test(msg)
+  }
+
+  /**
    * 带重试的请求
    */
   private async withRetry<T>(fn: () => Promise<T>): Promise<T> {
@@ -225,11 +247,10 @@ class LlmService {
       try {
         return await fn()
       } catch (err: any) {
-        lastError = err instanceof Error ? err : new Error(err.message || String(err))
-        const isRetryable = err.message?.includes('429') || err.message?.includes('5')
-        if (!isRetryable || i === this.maxRetries - 1) break
+        lastError = err instanceof Error ? err : new Error(err?.message || String(err))
+        if (!this.isRetryableError(err) || i === this.maxRetries - 1) break
         const delay = Math.pow(2, i) * 1000
-        logger.warn(`LLM retry ${i + 1}/${this.maxRetries} after ${delay}ms: ${err.message}`)
+        logger.warn(`LLM retry ${i + 1}/${this.maxRetries} after ${delay}ms: ${lastError.message}`)
         await new Promise((r) => setTimeout(r, delay))
       }
     }

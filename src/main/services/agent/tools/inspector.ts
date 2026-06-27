@@ -1,7 +1,7 @@
-import { connectionService } from '../connection.service'
+import { connectionService } from '../../connection.service'
 import { registerTool, type AgentTool } from './index'
 import type { AgentToolResult, InspectionItem } from '../../../../shared/types'
-import logger from '../../utils/logger'
+import logger from '../../../utils/logger'
 
 interface InspectionCheck {
   category: string
@@ -147,7 +147,7 @@ const ALL_CHECKS: InspectionCheck[] = [
     evaluate(rows) {
       const status = (rows[0]?.Status as string) || ''
       const deadlockSection = status.match(/LATEST DETECTED DEADLOCK[\s\S]*?(?=TRANSACTIONS|$)/i)
-      const hasDeadlock = deadlockSection && deadlockSection[0].length > 100
+      const hasDeadlock = !!deadlockSection && deadlockSection[0].length > 100
       return {
         name: '最近死锁检测',
         status: hasDeadlock ? 'error' : 'ok',
@@ -175,6 +175,7 @@ const runInspectionTool: AgentTool = {
     const items: InspectionItem[] = []
     let errorCount = 0
     let warningCount = 0
+    let privilegeIssue = false
 
     for (const check of checks) {
       try {
@@ -189,11 +190,14 @@ const runInspectionTool: AgentTool = {
         if (result.status === 'warning') warningCount++
       } catch (err: any) {
         logger.warn(`[run_inspection] check '${check.name}' failed: ${err.message}`)
+        if (/access denied|privilege|unknown (table|column)|doesn'?t exist/i.test(err.message)) {
+          privilegeIssue = true
+        }
         items.push({
           category: check.category,
           name: check.name,
           status: 'warning',
-          value: `检查失败: ${err.message}`
+          value: privilegeIssue ? '无权限访问相关系统视图' : `检查失败: ${err.message}`
         })
         warningCount++
       }
@@ -212,6 +216,11 @@ const runInspectionTool: AgentTool = {
     if (suggestions.length > 0) {
       content +=
         '\n\n💡 建议:\n' + suggestions.map((i) => `[${i.category}] ${i.suggestion}`).join('\n')
+    }
+
+    if (privilegeIssue) {
+      content +=
+        '\n\nℹ️ 部分检查依赖 performance_schema / sys / information_schema 视图，当前账号无权限访问已跳过。建议使用具备 PROCESS 权限的账号以获得完整巡检结果。'
     }
 
     return {

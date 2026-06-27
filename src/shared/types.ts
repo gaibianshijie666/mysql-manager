@@ -471,6 +471,12 @@ export class QueryError extends AppError {
 
 export type RiskLevel = 'read' | 'write' | 'ddl' | 'dangerous'
 
+export interface AgentToolCall {
+  id: string
+  name: string
+  arguments: string
+}
+
 export interface AgentMessage {
   id: string
   role: 'user' | 'assistant' | 'system' | 'tool'
@@ -480,6 +486,8 @@ export interface AgentMessage {
   riskLevel?: RiskLevel
   toolCallId?: string
   toolName?: string
+  /** 本轮 assistant 发起的一个或多个工具调用（含完整 arguments，用于回放） */
+  toolCalls?: AgentToolCall[]
   isStreaming?: boolean
 }
 
@@ -557,4 +565,8 @@ export interface AgentSettings {
   autoInspect: boolean
   inspectInterval: 'daily' | 'weekly'
   confirmLevels: RiskLevel[]
+  /** Agent 工具调用循环最大轮数（默认 10） */
+  maxIterations?: number
+  /** 采样温度（默认 0.1，SQL 场景偏低） */
+  temperature?: number
 }
