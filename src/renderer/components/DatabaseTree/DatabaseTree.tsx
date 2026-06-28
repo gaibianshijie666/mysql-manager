@@ -58,7 +58,7 @@ const DatabaseTree: React.FC<DatabaseTreeProps> = ({ connectionId }) => {
   const [loadingKeys, setLoadingKeys] = useState<Set<string>>(new Set())
   const [searchText, setSearchText] = useState('')
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
-  const { setActiveConnectionId } = useUIStore()
+  const { setActiveConnectionId, setActiveDatabase } = useUIStore()
   const { openTab } = useWorkspaceStore()
   const contextMenuRef = useRef<HTMLDivElement>(null)
 
@@ -109,6 +109,11 @@ const DatabaseTree: React.FC<DatabaseTreeProps> = ({ connectionId }) => {
         return
       }
       setExpandedKeys((prev) => new Set(prev).add(nodeKey))
+      // 展开数据库节点时记录为"当前数据库"，供 AI 助手等无标签页场景使用
+      if (node.type === 'database' && node.schema) {
+        setActiveConnectionId(connectionId)
+        setActiveDatabase(node.schema)
+      }
       if (node.children && node.children.length > 0) return
       setLoadingKeys((prev) => new Set(prev).add(nodeKey))
 

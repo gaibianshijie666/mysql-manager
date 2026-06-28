@@ -157,6 +157,9 @@ class LlmService {
 
     const decoder = new TextDecoder()
     let buffer = ''
+    // 流式 tool_call 的参数按 index 分片到达（首帧带 id/name，后续帧只带 arguments 片段），
+    // 须按 index 累积，流结束后再整体发出，否则会收到一堆参数残片。
+    const toolCallAccumulator = new Map<number, { id: string; name: string; arguments: string }>()
 
     try {
       while (true) {
@@ -189,17 +192,20 @@ class LlmService {
 
               if (delta?.tool_calls) {
                 for (const tc of delta.tool_calls) {
-                  onChunk({
-                    type: 'tool_call',
-                    toolCall: {
+                  const idx = typeof tc.index === 'number' ? tc.index : toolCallAccumulator.size
+                  const existing = toolCallAccumulator.get(idx)
+                  if (existing) {
+                    // 后续片段：追加 arguments（id/name 仅首帧携带）
+                    existing.arguments += tc.function?.arguments || ''
+                    if (tc.id) existing.id = tc.id
+                    if (tc.function?.name) existing.name = tc.function.name
+                  } else {
+                    toolCallAccumulator.set(idx, {
                       id: tc.id || '',
-                      type: 'function',
-                      function: {
-                        name: tc.function?.name || '',
-                        arguments: tc.function?.arguments || ''
-                      }
-                    }
-                  })
+                      name: tc.function?.name || '',
+                      arguments: tc.function?.arguments || ''
+                    })
+                  }
                 }
               }
             }
@@ -219,6 +225,19 @@ class LlmService {
             // Skip malformed JSON chunks
           }
         }
+      }
+
+      // 流结束后，按 index 顺序发出完整的 tool_call（参数已累积完毕）
+      for (const idx of [...toolCallAccumulator.keys()].sort((a, b) => a - b)) {
+        const tc = toolCallAccumulator.get(idx)!
+        onChunk({
+          type: 'tool_call',
+          toolCall: {
+            id: tc.id,
+            type: 'function',
+            function: { name: tc.name, arguments: tc.arguments }
+          }
+        })
       }
     } finally {
       reader.releaseLock()

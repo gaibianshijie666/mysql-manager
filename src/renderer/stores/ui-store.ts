@@ -19,6 +19,7 @@ interface UIStore {
   sidebarWidth: number
   outputPanelHeight: number
   activeConnectionId: string | null
+  activeDatabase: string | null
 
   toggleTheme: () => void
   setTheme: (theme: 'light' | 'dark') => void
@@ -26,6 +27,7 @@ interface UIStore {
   setSidebarWidth: (width: number) => void
   setOutputPanelHeight: (height: number) => void
   setActiveConnectionId: (id: string | null) => void
+  setActiveDatabase: (db: string | null) => void
 }
 
 export const useUIStore = create<UIStore>((set) => ({
@@ -34,6 +36,7 @@ export const useUIStore = create<UIStore>((set) => ({
   sidebarWidth: 260,
   outputPanelHeight: 200,
   activeConnectionId: null,
+  activeDatabase: null,
 
   toggleTheme: () =>
     set((state) => {
@@ -51,5 +54,6 @@ export const useUIStore = create<UIStore>((set) => ({
   toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
   setSidebarWidth: (width) => set({ sidebarWidth: width }),
   setOutputPanelHeight: (height) => set({ outputPanelHeight: height }),
-  setActiveConnectionId: (id) => set({ activeConnectionId: id })
+  setActiveConnectionId: (id) => set({ activeConnectionId: id }),
+  setActiveDatabase: (db) => set({ activeDatabase: db })
 }))

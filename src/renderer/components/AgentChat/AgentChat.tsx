@@ -77,6 +77,7 @@ const AgentChat: React.FC = () => {
     setCurrentConversation,
     streamingContent,
     isGenerating,
+    pendingUserMessage,
     activeTool,
     lastUsage,
     pendingApproval,
@@ -89,6 +90,7 @@ const AgentChat: React.FC = () => {
   } = useAgent()
 
   const activeConnectionId = useUIStore((s) => s.activeConnectionId)
+  const activeDatabase = useUIStore((s) => s.activeDatabase)
   const activeTabId = useWorkspaceStore((s) => s.activeTabId)
   const tabs = useWorkspaceStore((s) => s.tabs)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -96,7 +98,7 @@ const AgentChat: React.FC = () => {
 
   const currentTab = tabs.find((t) => t.id === activeTabId)
   const connectionId = activeConnectionId || currentTab?.connectionId || ''
-  const database = currentTab?.schema || ''
+  const database = currentTab?.schema || activeDatabase || ''
 
   useEffect(() => {
     if (chatOpen) {
@@ -432,21 +434,30 @@ const AgentChat: React.FC = () => {
           </div>
         )}
 
-        {messages.map((msg: AgentMessage, idx: number) => {
-          const isLastAssistant =
-            msg.role === 'assistant' &&
-            idx === messages.length - 1 &&
-            isGenerating &&
-            streamingContent
+        {messages.map((msg: AgentMessage) => (
+          <MessageBubble key={msg.id} message={msg} />
+        ))}
 
-          return (
-            <MessageBubble
-              key={msg.id}
-              message={msg}
-              streamingContent={isLastAssistant ? streamingContent : undefined}
-            />
-          )
-        })}
+        {/* 乐观用户消息：发送瞬间即显示，不等后端 */}
+        {isGenerating && pendingUserMessage && (
+          <MessageBubble key={pendingUserMessage.id} message={pendingUserMessage} />
+        )}
+
+        {/* 流式回复气泡：token 到达即填充，不依赖会话里已存在 assistant 消息 */}
+        {isGenerating && streamingContent && (
+          <MessageBubble
+            key="__streaming"
+            message={
+              {
+                id: '__streaming',
+                role: 'assistant',
+                content: streamingContent,
+                timestamp: Date.now(),
+                isStreaming: true
+              } as AgentMessage
+            }
+          />
+        )}
 
         {pendingApproval && (
           <ApprovalCard approval={pendingApproval} onApprove={approve} onReject={reject} />

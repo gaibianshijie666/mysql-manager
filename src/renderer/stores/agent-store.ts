@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
   AgentConversation,
+  AgentMessage,
   AgentApprovalRequest,
   AgentSettings,
   InspectionReport,
@@ -31,6 +32,8 @@ interface AgentStore {
   activeTool: string | null
   // 最近一次 token 用量（usage 事件；新一轮对话时清空）
   lastUsage: AgentUsage | null
+  // 乐观用户消息：发送瞬间本地显示，done/error 后清除（避免等后端 round-trip）
+  pendingUserMessage: AgentMessage | null
 
   // 审批
   pendingApproval: AgentApprovalRequest | null
@@ -58,6 +61,7 @@ interface AgentStore {
   setIsGenerating: (v: boolean) => void
   setActiveTool: (name: string | null) => void
   setLastUsage: (usage: AgentUsage | null) => void
+  setPendingUserMessage: (msg: AgentMessage | null) => void
   setPendingApproval: (approval: AgentApprovalRequest | null) => void
   setSettings: (settings: AgentSettings) => void
   setInspectionReports: (reports: InspectionReport[]) => void
@@ -76,6 +80,7 @@ export const useAgentStore = create<AgentStore>((set) => ({
   isGenerating: false,
   activeTool: null,
   lastUsage: null,
+  pendingUserMessage: null,
   pendingApproval: null,
   settings: {
     apiKey: '',
@@ -101,6 +106,7 @@ export const useAgentStore = create<AgentStore>((set) => ({
   setIsGenerating: (v) => set({ isGenerating: v }),
   setActiveTool: (name) => set({ activeTool: name }),
   setLastUsage: (usage) => set({ lastUsage: usage }),
+  setPendingUserMessage: (msg) => set({ pendingUserMessage: msg }),
   setPendingApproval: (approval) => set({ pendingApproval: approval }),
   setSettings: (settings) => set({ settings }),
   setInspectionReports: (reports) => set({ inspectionReports: reports }),

@@ -52,15 +52,19 @@ export function useAgent() {
           break
 
         case 'done':
-          store.setIsGenerating(false)
-          store.setActiveTool(null)
-          store.resetStreamContent()
-          loadConversations()
+          // 先刷新对话拿到后端真实数据，再清乐观状态，避免短暂闪烁
+          loadConversations().finally(() => {
+            store.setIsGenerating(false)
+            store.setActiveTool(null)
+            store.resetStreamContent()
+            store.setPendingUserMessage(null)
+          })
           break
 
         case 'error':
           store.setIsGenerating(false)
           store.setActiveTool(null)
+          store.setPendingUserMessage(null)
           break
 
         case 'auto_inspection_done':
@@ -91,6 +95,16 @@ export function useAgent() {
       message: string
       conversationId?: string
     }) => {
+      // 乐观更新：立即把用户消息显示出来并进入生成态，不等后端 start 事件
+      store.setPendingUserMessage({
+        id: `pending-${Date.now()}`,
+        role: 'user',
+        content: params.message,
+        timestamp: Date.now()
+      })
+      store.setIsGenerating(true)
+      store.resetStreamContent()
+      store.setActiveTool(null)
       const api = getApi()
       return api.chatStream(params)
     },
