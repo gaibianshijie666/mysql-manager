@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useMemo, useState } from 'react'
-import { X, Plus, Trash2, Sparkles, ChevronDown } from 'lucide-react'
+import { X, Plus, Trash2, Sparkles, ChevronDown, Zap, Loader2 } from 'lucide-react'
 import { useAgent } from '../../hooks/use-agent'
 import { useAgentStore } from '../../stores/agent-store'
 import { useUIStore } from '../../stores/ui-store'
 import { useWorkspaceStore } from '../../stores/workspace-store'
+import type { AgentMessage } from '../../../shared/types'
 import MessageBubble from './MessageBubble'
 import ApprovalCard from './ApprovalCard'
 import ChatInput from './ChatInput'
@@ -15,6 +16,16 @@ const QUICK_PROMPTS = [
   { icon: '🛡️', text: '健康巡检' },
   { icon: '📊', text: '统计表数据量' }
 ]
+
+/* ---------- 工具名 → 中文标签（tool_start 事件展示） ---------- */
+const TOOL_LABELS: Record<string, string> = {
+  execute_sql: '执行查询',
+  generate_write_sql: '生成写操作',
+  get_schema: '获取表结构',
+  analyze_query_plan: '分析执行计划',
+  run_inspection: '健康巡检',
+  analyze_table_data: '数据分析'
+}
 
 /* ========== 浮动打开按钮（独立渲染） ========== */
 export const AgentChatButton: React.FC = () => {
@@ -66,6 +77,8 @@ const AgentChat: React.FC = () => {
     setCurrentConversation,
     streamingContent,
     isGenerating,
+    activeTool,
+    lastUsage,
     pendingApproval,
     sendMessage,
     approve,
@@ -76,12 +89,12 @@ const AgentChat: React.FC = () => {
   } = useAgent()
 
   const activeConnectionId = useUIStore((s) => s.activeConnectionId)
-  const activeTab = useWorkspaceStore((s) => s.activeTab)
+  const activeTabId = useWorkspaceStore((s) => s.activeTabId)
   const tabs = useWorkspaceStore((s) => s.tabs)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [showConvMenu, setShowConvMenu] = useState(false)
 
-  const currentTab = tabs.find((t) => t.id === activeTab)
+  const currentTab = tabs.find((t) => t.id === activeTabId)
   const connectionId = activeConnectionId || currentTab?.connectionId || ''
   const database = currentTab?.schema || ''
 
@@ -93,7 +106,7 @@ const AgentChat: React.FC = () => {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [streamingContent, conversations])
+  }, [streamingContent, conversations, activeTool])
 
   const currentConversation = useMemo(
     () => conversations.find((c) => c.id === currentConversationId),
@@ -419,7 +432,7 @@ const AgentChat: React.FC = () => {
           </div>
         )}
 
-        {messages.map((msg, idx) => {
+        {messages.map((msg: AgentMessage, idx: number) => {
           const isLastAssistant =
             msg.role === 'assistant' &&
             idx === messages.length - 1 &&
@@ -439,8 +452,54 @@ const AgentChat: React.FC = () => {
           <ApprovalCard approval={pendingApproval} onApprove={approve} onReject={reject} />
         )}
 
+        {isGenerating && activeTool && (
+          <div style={{ padding: '0 14px', marginBottom: 10, display: 'flex' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '7px 13px',
+                borderRadius: 10,
+                background: 'var(--color-fill-1, #f7f8fa)',
+                border: '1px solid var(--color-border-1, #e5e6eb)',
+                fontSize: 12,
+                color: 'var(--color-text-2)',
+                fontWeight: 500
+              }}
+            >
+              <Loader2
+                size={13}
+                className="animate-spin"
+                style={{ color: 'var(--color-primary-6)' }}
+              />
+              正在执行 {TOOL_LABELS[activeTool] || activeTool}…
+            </div>
+          </div>
+        )}
+
         <div ref={messagesEndRef} />
       </div>
+
+      {/* ---- 用量统计 ---- */}
+      {lastUsage && !isGenerating && (
+        <div
+          style={{
+            flexShrink: 0,
+            padding: '6px 14px',
+            borderTop: '1px solid var(--color-border-1, #e5e6eb)',
+            background: 'var(--color-fill-1, #f7f8fa)',
+            fontSize: 11,
+            color: 'var(--color-text-3)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6
+          }}
+        >
+          <Zap size={11} style={{ color: 'var(--color-primary-6)' }} />
+          {lastUsage.totalTokens.toLocaleString()} tokens · {lastUsage.iterations} 轮迭代
+        </div>
+      )}
 
       {/* ---- 输入框 ---- */}
       <ChatInput

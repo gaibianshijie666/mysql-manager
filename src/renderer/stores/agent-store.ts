@@ -5,7 +5,13 @@ import type {
   AgentSettings,
   InspectionReport,
   DataInsightReport
-} from '../../../shared/types'
+} from '../../shared/types'
+
+/** 单轮 Agent 对话的 token 用量统计（对应后端 usage 事件） */
+export interface AgentUsage {
+  totalTokens: number
+  iterations: number
+}
 
 interface AgentStore {
   // 侧边对话面板状态
@@ -20,6 +26,11 @@ interface AgentStore {
   // 流式消息缓冲
   streamingContent: string
   isGenerating: boolean
+
+  // 工具执行进度（tool_start 事件；tool_result/done 时清空）
+  activeTool: string | null
+  // 最近一次 token 用量（usage 事件；新一轮对话时清空）
+  lastUsage: AgentUsage | null
 
   // 审批
   pendingApproval: AgentApprovalRequest | null
@@ -45,6 +56,8 @@ interface AgentStore {
   appendStreamContent: (content: string) => void
   resetStreamContent: () => void
   setIsGenerating: (v: boolean) => void
+  setActiveTool: (name: string | null) => void
+  setLastUsage: (usage: AgentUsage | null) => void
   setPendingApproval: (approval: AgentApprovalRequest | null) => void
   setSettings: (settings: AgentSettings) => void
   setInspectionReports: (reports: InspectionReport[]) => void
@@ -61,6 +74,8 @@ export const useAgentStore = create<AgentStore>((set) => ({
   conversations: [],
   streamingContent: '',
   isGenerating: false,
+  activeTool: null,
+  lastUsage: null,
   pendingApproval: null,
   settings: {
     apiKey: '',
@@ -84,6 +99,8 @@ export const useAgentStore = create<AgentStore>((set) => ({
     set((s) => ({ streamingContent: s.streamingContent + content })),
   resetStreamContent: () => set({ streamingContent: '' }),
   setIsGenerating: (v) => set({ isGenerating: v }),
+  setActiveTool: (name) => set({ activeTool: name }),
+  setLastUsage: (usage) => set({ lastUsage: usage }),
   setPendingApproval: (approval) => set({ pendingApproval: approval }),
   setSettings: (settings) => set({ settings }),
   setInspectionReports: (reports) => set({ inspectionReports: reports }),

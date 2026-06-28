@@ -427,9 +427,9 @@ const InsightPanel: React.FC = () => {
   const { insightReports, insightLoading, loadInsightReports, runInsight } = useAgent()
 
   const activeConnectionId = useUIStore((s) => s.activeConnectionId)
-  const activeTab = useWorkspaceStore((s) => s.activeTab)
+  const activeTabId = useWorkspaceStore((s) => s.activeTabId)
   const tabs = useWorkspaceStore((s) => s.tabs)
-  const currentTab = tabs.find((t) => t.id === activeTab)
+  const currentTab = tabs.find((t) => t.id === activeTabId)
   const connectionId = activeConnectionId || currentTab?.connectionId || ''
 
   const [selectedReport, setSelectedReport] = useState<DataInsightReport | null>(null)

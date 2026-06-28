@@ -366,9 +366,6 @@ const AgentSettingsPanel: React.FC = () => {
               value={form.model}
               onChange={(val) => setForm((f) => ({ ...f, model: val }))}
               style={{ width: '100%' }}
-              triggerProps={{
-                contentStyle: { borderRadius: 10 }
-              }}
             >
               <Select.Option value="deepseek-chat">
                 <div style={{ display: 'flex', flexDirection: 'column', padding: '2px 0' }}>

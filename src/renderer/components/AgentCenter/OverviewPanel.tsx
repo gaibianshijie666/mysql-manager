@@ -4,6 +4,7 @@ import { Activity, Shield, Database, Zap, ArrowRight, TrendingUp } from 'lucide-
 import { useAgent } from '../../hooks/use-agent'
 import { useUIStore } from '../../stores/ui-store'
 import { useWorkspaceStore } from '../../stores/workspace-store'
+import type { InspectionItem } from '../../../shared/types'
 
 interface StatCardProps {
   icon: React.ReactNode
@@ -85,9 +86,9 @@ const OverviewPanel: React.FC = () => {
   const { inspectionReports, loadInspectionReports, loadInsightReports, runInspection } = useAgent()
 
   const activeConnectionId = useUIStore((s) => s.activeConnectionId)
-  const activeTab = useWorkspaceStore((s) => s.activeTab)
+  const activeTabId = useWorkspaceStore((s) => s.activeTabId)
   const tabs = useWorkspaceStore((s) => s.tabs)
-  const currentTab = tabs.find((t) => t.id === activeTab)
+  const currentTab = tabs.find((t) => t.id === activeTabId)
   const connectionId = activeConnectionId || currentTab?.connectionId || ''
   const database = currentTab?.schema || ''
 
@@ -114,7 +115,7 @@ const OverviewPanel: React.FC = () => {
 
   // 优化建议数：所有巡检报告中 warning + error 的检查项
   const suggestionCount = inspectionReports.reduce((count, report) => {
-    return count + report.items.filter((i) => i.status === 'warning' || i.status === 'error').length
+    return count + report.items.filter((i: InspectionItem) => i.status === 'warning' || i.status === 'error').length
   }, 0)
 
   const handleQuickInspection = useCallback(async () => {
@@ -316,7 +317,7 @@ const OverviewPanel: React.FC = () => {
             最近巡检
           </div>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            {latestReport.items.slice(0, 6).map((item, idx) => (
+            {latestReport.items.slice(0, 6).map((item: InspectionItem, idx: number) => (
               <div
                 key={idx}
                 style={{

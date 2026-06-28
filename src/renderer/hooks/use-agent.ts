@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { Message } from '@arco-design/web-react'
 import { useAgentStore } from '../stores/agent-store'
 import type { AgentSettings, InspectionReport, DataInsightReport } from '../../shared/types'
 
@@ -22,6 +23,7 @@ export function useAgent() {
         case 'start':
           store.setIsGenerating(true)
           store.resetStreamContent()
+          store.setLastUsage(null)
           if (event.conversationId) {
             store.setCurrentConversation(event.conversationId)
           }
@@ -31,8 +33,18 @@ export function useAgent() {
           store.appendStreamContent(event.content || '')
           break
 
+        case 'tool_start':
+          // 工具开始执行：展示"正在执行 X..."进度
+          store.setActiveTool(event.toolName || null)
+          break
+
         case 'tool_result':
-          // tool 结果在对话刷新时获取
+          // 工具执行完毕：清除进度（结果在 done 后刷新对话获取）
+          store.setActiveTool(null)
+          break
+
+        case 'usage':
+          store.setLastUsage(event.usage || null)
           break
 
         case 'approval':
@@ -41,12 +53,25 @@ export function useAgent() {
 
         case 'done':
           store.setIsGenerating(false)
+          store.setActiveTool(null)
           store.resetStreamContent()
           loadConversations()
           break
 
         case 'error':
           store.setIsGenerating(false)
+          store.setActiveTool(null)
+          break
+
+        case 'auto_inspection_done':
+          // 后台定时巡检完成：轻提示并刷新对应连接的报告列表
+          if (event.report) {
+            loadInspectionReports(event.report.connectionId)
+            Message.info({
+              content: `🛡️ 自动巡检完成，健康评分 ${event.report.healthScore ?? '—'}`,
+              duration: 5000
+            })
+          }
           break
       }
     })
