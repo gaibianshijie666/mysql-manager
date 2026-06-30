@@ -1,9 +1,12 @@
 import { connectionService } from './connection.service'
+import { parseInnodbStatus } from './monitor/innodb-parser'
 import type {
   ServerStatus,
   ProcessInfo,
   SlowQueryInfo,
   InnodbStatus,
+  ExplainRow,
+  ExplainResult,
   StatusSnapshot
 } from '../../shared/types'
 import logger from '../utils/logger'
@@ -49,6 +52,9 @@ class MonitorService {
         )
       : 0
 
+    const innodbText = await this.safeInnodbStatusText(connId)
+    const parsed = parseInnodbStatus(innodbText)
+
     return {
       uptime,
       connections: Number(statusMap['Threads_connected'] || 0),
@@ -60,8 +66,22 @@ class MonitorService {
       bytesSent: Number(statusMap['Bytes_sent'] || 0),
       threadsRunning: Number(statusMap['Threads_running'] || 0),
       threadsConnected: Number(statusMap['Threads_connected'] || 0),
-      bufferPoolReads: 0,
-      bufferPoolReadAhead: 0
+      bufferPoolReads: parsed.bufferPoolReads,
+      bufferPoolReadAhead: parsed.bufferPoolReadAhead,
+      totalQueries: queries,
+      totalWrites:
+        Number(statusMap['Com_insert'] || 0) +
+        Number(statusMap['Com_update'] || 0) +
+        Number(statusMap['Com_delete'] || 0)
+    }
+  }
+
+  private async safeInnodbStatusText(connId: string): Promise<string> {
+    try {
+      const rows = await connectionService.query<any>(connId, 'SHOW ENGINE INNODB STATUS')
+      return rows[0]?.Status || ''
+    } catch {
+      return ''
     }
   }
 
@@ -105,17 +125,22 @@ class MonitorService {
         LIMIT 20`
       )
 
-      return rows.map((r: any) => ({
-        startTime: r.last_seen || '',
-        user: '',
-        host: '',
-        queryTime: Math.round((r.query_time_sec || 0) * 100) / 100,
-        lockTime: 0,
-        rowsSent: r.rows_sent || 0,
-        rowsExamined: r.rows_examined || 0,
-        sql: (r.sql_text || '').substring(0, 500),
-        database: r.db || ''
-      }))
+      return rows.map((r: any) => {
+        const execCount = Number(r.exec_count) || 0
+        return {
+          startTime: r.last_seen || '',
+          user: '',
+          host: '',
+          queryTime: Math.round((r.query_time_sec || 0) * 100) / 100,
+          lockTime: 0,
+          rowsSent: r.rows_sent || 0,
+          rowsExamined: r.rows_examined || 0,
+          sql: (r.sql_text || '').substring(0, 500),
+          database: r.db || '',
+          execCount,
+          avgQueryTime: execCount > 0 ? Math.round(((r.query_time_sec || 0) / execCount) * 100) / 100 : undefined
+        }
+      })
     } catch {
       // Fallback: try slow_log table
       try {
@@ -149,24 +174,20 @@ class MonitorService {
    * 获取 Innodb 状态
    */
   async getInnodbStatus(connId: string): Promise<InnodbStatus> {
-    const rows = await connectionService.query<any>(
-      connId,
-      'SHOW ENGINE INNODB STATUS'
-    )
-    const status = rows[0]?.Status || ''
-
-    // Parse buffer pool info
-    const bpPagesMatch = status.match(/Buffer pool size\s+(\d+)/)
-    const bpFreeMatch = status.match(/Free buffers\s+(\d+)/)
-    const bpHitRateMatch = status.match(/Buffer pool hit rate\s+(\d+)/)
-
+    const text = await this.safeInnodbStatusText(connId)
+    const p = parseInnodbStatus(text)
     return {
-      status,
-      bufferPoolPages: bpPagesMatch ? Number(bpPagesMatch[1]) : 0,
-      bufferPoolFreePages: bpFreeMatch ? Number(bpFreeMatch[1]) : 0,
-      bufferPoolHitRate: bpHitRateMatch ? Number(bpHitRateMatch[1]) : 0,
-      pendingReads: 0,
-      pendingWrites: 0
+      status: text,
+      bufferPoolPages: p.bufferPoolPages,
+      bufferPoolFreePages: p.bufferPoolFreePages,
+      bufferPoolHitRate: p.bufferPoolHitRate,
+      pendingReads: p.pendingReads,
+      pendingWrites: p.pendingWrites,
+      rowInserts: p.rowInserts,
+      rowUpdates: p.rowUpdates,
+      rowDeletes: p.rowDeletes,
+      rowReads: p.rowReads,
+      lastDeadlock: p.lastDeadlock
     }
   }
 
@@ -188,6 +209,33 @@ class MonitorService {
   async killProcess(connId: string, processId: number): Promise<void> {
     await connectionService.query(connId, `KILL ${processId}`)
     logger.info(`Killed process ${processId}`)
+  }
+
+  /**
+   * 执行只读 EXPLAIN（可选 ANALYZE）。仅允许单条、无分号语句。
+   */
+  async explain(connId: string, sql: string, analyze: boolean): Promise<ExplainResult> {
+    const cleaned = sql.trim().replace(/;+$/, '')
+    if (!cleaned || cleaned.includes(';')) {
+      return { ok: false, rows: [], error: '仅支持单条 SQL 的 EXPLAIN', analyzed: analyze, sql }
+    }
+    try {
+      const prefix = analyze ? 'EXPLAIN ANALYZE ' : 'EXPLAIN '
+      const rows = await connectionService.query<any>(connId, prefix + cleaned)
+      const mapped: ExplainRow[] = rows.map((r: any) => ({
+        id: r.id ?? null,
+        selectType: r.select_type ?? null,
+        table: r.table ?? null,
+        type: r.type ?? null,
+        key: r.key ?? null,
+        rows: r.rows ?? null,
+        extra: r.Extra ?? r.extra ?? null,
+        ...r
+      }))
+      return { ok: true, rows: mapped, analyzed: analyze, sql: cleaned }
+    } catch (err: any) {
+      return { ok: false, rows: [], error: err?.message || String(err), analyzed: analyze, sql: cleaned }
+    }
   }
 }
 

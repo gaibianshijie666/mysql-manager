@@ -137,7 +137,9 @@ const api = {
     getInnodbStatus: (connId: string) => ipcRenderer.invoke(IPC_CHANNELS.MONITOR_GET_INNODB_STATUS, connId),
     getStatusVariables: (connId: string) => ipcRenderer.invoke(IPC_CHANNELS.MONITOR_GET_STATUS_VARIABLES, connId),
     killProcess: (connId: string, processId: number) =>
-      ipcRenderer.invoke(IPC_CHANNELS.MONITOR_KILL_PROCESS, connId, processId)
+      ipcRenderer.invoke(IPC_CHANNELS.MONITOR_KILL_PROCESS, connId, processId),
+    explain: (connId: string, sql: string, analyze: boolean) =>
+      ipcRenderer.invoke(IPC_CHANNELS.MONITOR_EXPLAIN, connId, sql, analyze)
   },
 
   // ER 图

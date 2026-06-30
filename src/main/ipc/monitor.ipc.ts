@@ -47,5 +47,12 @@ export function registerMonitorIpc(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC_CHANNELS.MONITOR_EXPLAIN,
+    async (_event, connId: string, sql: string, analyze: boolean) => {
+      return monitorService.explain(connId, sql, analyze)
+    }
+  )
+
   logger.info('Monitor IPC handlers registered')
 }
