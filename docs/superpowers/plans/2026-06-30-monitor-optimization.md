@@ -537,7 +537,7 @@ git commit -m "feat(monitor): 新增预设阈值判定模块"
 
 ```ts
 import { useState, useEffect, useRef, useCallback } from 'react'
-import type { ServerStatus, ProcessInfo, SlowQueryInfo, InnodbStatus } from '../../../shared/types'
+import type { ServerStatus, ProcessInfo, SlowQueryInfo, InnodbStatus } from '../../../../shared/types'
 
 export interface RatePoint { time: number; qps: number; tps: number }
 export interface RowRates { inserts: number; updates: number; deletes: number; reads: number }
@@ -810,7 +810,7 @@ export const RateChart: React.FC<{ history: RatePoint[]; isDark: boolean }> = ({
 
 ```tsx
 import React from 'react'
-import type { ServerStatus, InnodbStatus } from '../../../shared/types'
+import type { ServerStatus, InnodbStatus } from '../../../../shared/types'
 import { level } from '../thresholds'
 
 export const HealthTips: React.FC<{ status: ServerStatus | null; innodb: InnodbStatus | null; slowQueryCount: number }> = ({ status, innodb, slowQueryCount }) => {
@@ -846,7 +846,7 @@ export const HealthTips: React.FC<{ status: ServerStatus | null; innodb: InnodbS
 
 ```tsx
 import React from 'react'
-import type { ExplainResult as ExplainResultData } from '../../../shared/types'
+import type { ExplainResult as ExplainResultData } from '../../../../shared/types'
 
 const td: React.CSSProperties = { padding: '4px 8px', borderBottom: '1px solid var(--border-secondary)', whiteSpace: 'nowrap', fontSize: 11, color: 'var(--text-primary)' }
 const th: React.CSSProperties = { padding: '6px 8px', textAlign: 'left', fontSize: 10, fontWeight: 600, color: 'var(--text-tertiary)', borderBottom: '1px solid var(--border-primary)', whiteSpace: 'nowrap' }
@@ -1115,7 +1115,7 @@ git commit -m "feat(monitor): 新增进程 Tab（Arco Modal KILL + 高亮 + 筛�
 import React, { useState } from 'react'
 import { ChevronDown, ChevronUp, Play } from 'lucide-react'
 import type { MonitorData } from '../hooks/useMonitorData'
-import type { ExplainResult as ExplainResultData } from '../../../shared/types'
+import type { ExplainResult as ExplainResultData } from '../../../../shared/types'
 import { ExplainResult } from '../components/ExplainResult'
 import { level, levelColor } from '../thresholds'
 
