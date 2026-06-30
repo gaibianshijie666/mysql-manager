@@ -4,14 +4,14 @@
 
 **Goal:** 把「性能监控」从单页 Dashboard 重构为 4-Tab 分类仪表盘（总览/进程/慢查询/InnoDB），修复 QPS/TPS 平均值 bug，并增强慢查询 EXPLAIN、进程 KILL 弹窗、InnoDB 数据解析与预设阈值告警。
 
-**Architecture:** 前端把 501 行单文件 `Dashboard.tsx` 拆为「外壳 + 4 Tab + 共享组件」，数据由单一 hook `useMonitorData` 轮询并做实时增量计算后下发给各 Tab。后端 `monitor.service.ts` 抽出 `parseInnodbStatus()` 纯解析器，补全 reads/行操作/死锁字段，新增 `explain()` 只读 EXPLAIN。
+**Architecture:** 前端把 501 行单文件 `Dashboard.tsx` 拆为「外壳 + 4 Tab + 共享组件」，数据由单一 hook `useMonitorData` 轮询并做实时增量计算后下发给各 Tab。后端新增纯模块 `innodb-parser.ts`（`parseInnodbStatus`），`monitor.service.ts` 引用它补全 reads/行操作/死锁字段，并新增 `explain()` 只读 EXPLAIN。
 
 **Tech Stack:** Electron 30 / React 18 / TypeScript 5 / electron-vite / Arco Design 2.x / ECharts / Zustand / lucide-react
 
 ## Global Constraints
 
 - **无单元测试框架**：每个任务的「测试」= 类型检查 + 构建通过；命令固定为 `npx tsc -p tsconfig.node.json`（main+shared）与 `npx tsc -p tsconfig.web.json`（renderer+shared），关键里程碑另跑 `npm run build`（electron-vite 三端）。
-- **纯逻辑自测**：`parseInnodbStatus` 用 `scripts/test-innodb-parse.mjs`（纯 node + `assert`）自测。
+- **纯逻辑自测**：纯模块 `innodb-parser.ts`（`parseInnodbStatus`）用 vitest 单测：`npx vitest run src/main/services/monitor/innodb-parser.test.ts`。
 - **类型 strict**：两个 tsconfig 均 `strict: true`，禁止 `any` 漏标（必要时显式标注）。
 - **入口不变**：`Workspace.tsx` 仍 `<Dashboard tabId={...} connectionId={...} />`，Dashboard 对外 props 接口保持 `{ tabId: string; connectionId: string }`。
 - **API**：渲染进程经 `window.api.monitor.*` 调用；新增 `explain(connId, sql, analyze)`。
@@ -27,10 +27,11 @@
 ```
 src/shared/types.ts                       # 改：扩展 ServerStatus/InnodbStatus/SlowQueryInfo，加 ExplainRow/ExplainResult
 src/shared/constants.ts                   # 改：加 MONITOR_EXPLAIN 通道
-src/main/services/monitor.service.ts      # 改：parseInnodbStatus + explain + 字段补全
+src/main/services/monitor.service.ts      # 改：import 解析器、字段补全、explain
+src/main/services/monitor/innodb-parser.ts # 新：纯解析器（parseInnodbStatus）
+src/main/services/monitor/innodb-parser.test.ts # 新：vitest 单测
 src/main/ipc/monitor.ipc.ts               # 改：注册 MONITOR_EXPLAIN handler
 src/main/preload.ts                       # 改：monitor.explain 桥接
-scripts/test-innodb-parse.mjs             # 新：解析器自测
 
 src/renderer/components/Monitor/
   Dashboard.tsx                           # 重写：外壳（工具栏 + Tab 切换），瘦身
@@ -142,8 +143,8 @@ git commit -m "refactor(monitor): 扩展监控共享类型与 EXPLAIN IPC 通道
 ## Task 2: INNODB STATUS 解析器 + 自测脚本
 
 **Files:**
-- Modify: `src/main/services/monitor.service.ts`（文件底部加 `parseInnodbStatus` 函数，先不接线）
-- Create: `scripts/test-innodb-parse.mjs`
+- Create: `src/main/services/monitor/innodb-parser.ts`（纯解析器，零重依赖 import，便于单测；Task 3 由 monitor.service import）
+- Create: `src/main/services/monitor/innodb-parser.test.ts`（vitest 单测，直接 import 真实解析器，不复制逻辑）
 
 **Interfaces:**
 - Produces: `parseInnodbStatus(statusText: string): ParsedInnodb`，其中
@@ -157,9 +158,9 @@ git commit -m "refactor(monitor): 扩展监控共享类型与 EXPLAIN IPC 通道
   }
   ```
 
-- [ ] **Step 1: 写解析器函数**
+- [ ] **Step 1: 写解析器纯模块**
 
-在 `src/main/services/monitor.service.ts` 文件末尾（`export const monitorService` 之前，`parseTimeToSeconds` 旁）加纯函数：
+Create `src/main/services/monitor/innodb-parser.ts`（零 import，纯函数；后续 monitor.service.ts 引用它）：
 
 ```ts
 export interface ParsedInnodb {
@@ -202,49 +203,20 @@ export function parseInnodbStatus(text: string): ParsedInnodb {
 }
 ```
 
-- [ ] **Step 2: 写自测脚本**
+- [ ] **Step 2: 写单测（直接 import 真实解析器，不复制逻辑）**
 
-Create `scripts/test-innodb-parse.mjs`:
+Create `src/main/services/monitor/innodb-parser.test.ts`:
 
-```js
-import assert from 'node:assert'
-import { parseInnodbStatus } from '../src/main/services/monitor.service.ts'
-```
-
-> 注意：`.ts` 不能被 node 直接 import。本脚本改用**内联样本 + 复制函数**策略以保持零依赖可跑——将解析器逻辑以内联副本测试。实现时把上方 `parseInnodbStatus` 主体复制进脚本并导出测试。完整脚本：
-
-```js
-import assert from 'node:assert'
-
-// 与 src/main/services/monitor.service.ts 中 parseInnodbStatus 保持一致的副本
-function parseInnodbStatus(text) {
-  const m = (re) => { const hit = text.match(re); return hit ? Number(hit[1]) || 0 : 0 }
-  const hitRateMatch = text.match(/Buffer pool hit rate\s+(\d+)\s*\/\s*1000/)
-  const deadlockMatch = text.match(/LATEST DETECTED DEADLOCK\s*\n([\s\S]*?)(?:\n\*\*\*|\nTRANSACTIONS|\n$)/)
-  return {
-    bufferPoolPages: m(/Buffer pool size\s+(\d+)/),
-    bufferPoolFreePages: m(/Free buffers\s+(\d+)/),
-    bufferPoolHitRate: hitRateMatch ? Math.round((Number(hitRateMatch[1]) / 1000) * 100) : 0,
-    bufferPoolReads: m(/Pages read\s+(\d+)/),
-    bufferPoolReadAhead: m(/read ahead\s+(\d+)/),
-    pendingReads: m(/pending reads\s+(\d+)/),
-    pendingWrites: m(/pending writes(?:\s+\w+)?\s+(\d+)/),
-    rowInserts: m(/(\d+)\s+rows? inserted/),
-    rowUpdates: m(/inserted, (\d+)\s+updated/),
-    rowDeletes: m(/updated, (\d+)\s+deleted/),
-    rowReads: m(/deleted, (\d+)\s+read/),
-    lastDeadlock: deadlockMatch ? deadlockMatch[1].trim() : null
-  }
-}
+```ts
+import { describe, it, expect } from 'vitest'
+import { parseInnodbStatus } from './innodb-parser'
 
 const SAMPLE = `
 =====================================
 BUFFER POOL AND LRU MEMORY
 =====================================
-Total memory allocated 1234567890
 Buffer pool size   8191
 Free buffers       1024
-Database pages     7167
 Pending reads      5
 Pending writes LRU 2, flush list 1, single page 0
 Pages read 9876, created 321, written 6543
@@ -252,44 +224,50 @@ Pages read ahead 42
 Buffer pool hit rate 985 / 1000
 -------------------------------------
 ROW OPERATIONS
-0 queries inside InnoDB, 0 queries in queue
-3 read views open inside InnoDB
 100 rows inserted, 200 updated, 50 deleted, 9999 read
 =====================================
 LATEST DETECTED DEADLOCK
--------------------------------------
 *** (1) TRANSACTION: UPDATE accounts SET balance = balance - 10 WHERE id = 1
 *** (2) TRANSACTION: UPDATE accounts SET balance = balance + 10 WHERE id = 2
-*** WE ROLL BACK TRANSACTION (2)
 TRANSACTIONS
 `
 
-const r = parseInnodbStatus(SAMPLE)
-assert.strictEqual(r.bufferPoolPages, 8191)
-assert.strictEqual(r.bufferPoolFreePages, 1024)
-assert.strictEqual(r.bufferPoolHitRate, 99) // round(985/1000*100)=99
-assert.strictEqual(r.bufferPoolReads, 9876)
-assert.strictEqual(r.bufferPoolReadAhead, 42)
-assert.strictEqual(r.pendingReads, 5)
-assert.strictEqual(r.pendingWrites, 2)
-assert.strictEqual(r.rowInserts, 100)
-assert.strictEqual(r.rowUpdates, 200)
-assert.strictEqual(r.rowDeletes, 50)
-assert.strictEqual(r.rowReads, 9999)
-assert.ok(r.lastDeadlock && r.lastDeadlock.includes('TRANSACTION'), 'deadlock text captured')
-assert.ok(!r.lastDeadlock.includes('TRANSACTIONS'), 'deadlock block stops before next section')
-
-// 无死锁样本
-const noDeadlock = parseInnodbStatus('Buffer pool size 100\n')
-assert.strictEqual(noDeadlock.lastDeadlock, null)
-
-console.log('✓ parseInnodbStatus 全部断言通过')
+describe('parseInnodbStatus', () => {
+  it('parses buffer pool / pending / row ops', () => {
+    const r = parseInnodbStatus(SAMPLE)
+    expect(r.bufferPoolPages).toBe(8191)
+    expect(r.bufferPoolFreePages).toBe(1024)
+    expect(r.bufferPoolHitRate).toBe(99) // round(985/1000*100)
+    expect(r.bufferPoolReads).toBe(9876)
+    expect(r.bufferPoolReadAhead).toBe(42)
+    expect(r.pendingReads).toBe(5)
+    expect(r.pendingWrites).toBe(2)
+    expect(r.rowInserts).toBe(100)
+    expect(r.rowUpdates).toBe(200)
+    expect(r.rowDeletes).toBe(50)
+    expect(r.rowReads).toBe(9999)
+  })
+  it('captures deadlock block up to next section', () => {
+    const r = parseInnodbStatus(SAMPLE)
+    expect(r.lastDeadlock).toBeTruthy()
+    expect(r.lastDeadlock).toContain('TRANSACTION')
+    expect(r.lastDeadlock).not.toContain('TRANSACTIONS')
+  })
+  it('returns null deadlock when absent', () => {
+    expect(parseInnodbStatus('Buffer pool size 100\n').lastDeadlock).toBeNull()
+  })
+  it('never throws on empty input', () => {
+    const r = parseInnodbStatus('')
+    expect(r.bufferPoolPages).toBe(0)
+    expect(r.lastDeadlock).toBeNull()
+  })
+})
 ```
 
-- [ ] **Step 3: 运行自测**
+- [ ] **Step 3: 运行测试确认通过**
 
-Run: `node scripts/test-innodb-parse.mjs`
-Expected: `✓ parseInnodbStatus 全部断言通过`，退出码 0。
+Run: `npx vitest run src/main/services/monitor/innodb-parser.test.ts`
+Expected: `Test Files 1 passed`、4 tests passed，退出码 0。
 
 - [ ] **Step 4: 类型检查**
 
@@ -299,8 +277,8 @@ Expected: 不应**新增**错误（解析器是纯函数，新增导出类型 `P
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/main/services/monitor.service.ts scripts/test-innodb-parse.mjs
-git commit -m "feat(monitor): 新增 INNODB STATUS 解析器与自测脚本"
+git add src/main/services/monitor/innodb-parser.ts src/main/services/monitor/innodb-parser.test.ts
+git commit -m "feat(monitor): 新增 INNODB STATUS 纯解析器与 vitest 单测"
 ```
 
 ---
@@ -384,7 +362,7 @@ git commit -m "feat(monitor): 新增 INNODB STATUS 解析器与自测脚本"
   }
 ```
 
-更新文件顶部 import，加入 `InnodbStatus`（若未引入）与确保 `parseInnodbStatus` 可见（同文件内定义，无需 import）。
+更新文件顶部 import：加入 `InnodbStatus`（若未引入）；新增 `import { parseInnodbStatus } from './monitor/innodb-parser'`（解析器现位于独立纯模块，不再同文件）。
 
 - [ ] **Step 3: 改 `getSlowQueries` 补 execCount/avgQueryTime**
 
@@ -444,7 +422,7 @@ git commit -m "feat(monitor): 新增 INNODB STATUS 解析器与自测脚本"
   }
 ```
 
-文件顶部 import 补 `ExplainRow, ExplainResult`（来自 `../../shared/types`）。
+文件顶部 import 补 `ExplainRow, ExplainResult`（来自 `../../shared/types`）；`parseInnodbStatus` 的 import 已在 Step 2 完成。
 
 - [ ] **Step 5: 注册 IPC handler**
 
@@ -832,17 +810,19 @@ export const RateChart: React.FC<{ history: RatePoint[]; isDark: boolean }> = ({
 
 ```tsx
 import React from 'react'
-import type { ServerStatus } from '../../../shared/types'
+import type { ServerStatus, InnodbStatus } from '../../../shared/types'
 import { level } from '../thresholds'
 
-export const HealthTips: React.FC<{ status: ServerStatus | null; slowQueryCount: number }> = ({ status, slowQueryCount }) => {
+export const HealthTips: React.FC<{ status: ServerStatus | null; innodb: InnodbStatus | null; slowQueryCount: number }> = ({ status, innodb, slowQueryCount }) => {
   const tips: { text: string; tone: 'warn' | 'info' }[] = []
   if (status) {
     const connPct = status.maxConnections > 0 ? (status.connections / status.maxConnections) * 100 : 0
     if (level('connection', connPct) !== 'ok') {
       tips.push({ text: `连接使用率 ${Math.round(connPct)}%，接近上限，建议排查长连接`, tone: 'warn' })
     }
-    // bufferPoolHitRate 需来自 innodb；此处用 status 占位（InnodbTab 内单独展示精确值）
+  }
+  if (innodb && innodb.bufferPoolHitRate > 0 && level('bufferPoolHitRate', innodb.bufferPoolHitRate) !== 'ok') {
+    tips.push({ text: `缓冲池命中率 ${innodb.bufferPoolHitRate}%（<97），建议调大 innodb_buffer_pool_size`, tone: 'warn' })
   }
   if (slowQueryCount > 0) {
     tips.push({ text: `累计慢查询 ${slowQueryCount} 条，见「慢查询」Tab`, tone: 'info' })
@@ -988,7 +968,7 @@ export const OverviewTab: React.FC<{ data: MonitorData; isDark: boolean }> = ({ 
         </div>
         <div style={{ ...cardStyle }}>
           <div style={titleStyle}>健康提示</div>
-          <div style={{ padding: '8px 12px' }}><HealthTips status={status} slowQueryCount={slowQueries.length} /></div>
+          <div style={{ padding: '8px 12px' }}><HealthTips status={status} innodb={innodb} slowQueryCount={slowQueries.length} /></div>
         </div>
       </div>
     </div>
@@ -1450,10 +1430,10 @@ git commit -m "feat(monitor): Dashboard 重写为 4-Tab 外壳"
 Run: `npx tsc -p tsconfig.node.json && npx tsc -p tsconfig.web.json && npm run build`
 Expected: 两端 0 错误 + `✓ 构建完成`。
 
-- [ ] **Step 2: 解析器自测**
+- [ ] **Step 2: 解析器单测**
 
-Run: `node scripts/test-innodb-parse.mjs`
-Expected: `✓ parseInnodbStatus 全部断言通过`。
+Run: `npx vitest run src/main/services/monitor/innodb-parser.test.ts`
+Expected: `Test Files 1 passed`、4 tests passed。
 
 - [ ] **Step 3: 手动核对（在 dev 中开监控 Tab）**
 
