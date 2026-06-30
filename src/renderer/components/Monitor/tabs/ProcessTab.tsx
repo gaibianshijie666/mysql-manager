@@ -7,7 +7,7 @@ import { level, levelColor } from '../thresholds'
 const th: React.CSSProperties = { padding: '6px 8px', textAlign: 'left', fontSize: 10, fontWeight: 600, color: 'var(--text-tertiary)', borderBottom: '1px solid var(--border-primary)', background: 'var(--bg-secondary)', whiteSpace: 'nowrap', position: 'sticky', top: 0 }
 const td: React.CSSProperties = { padding: '4px 8px', borderBottom: '1px solid var(--border-secondary)', whiteSpace: 'nowrap', fontSize: 11, color: 'var(--text-primary)' }
 
-export const ProcessTab: React.FC<{ data: MonitorData; connectionId: string; onKilled: () => void }> = ({ data, connectionId, onKilled }) => {
+export const ProcessTab: React.FC<{ data: MonitorData; connectionId: string }> = ({ data, connectionId }) => {
   const api = (window as any).api
   const { processes, refresh } = data
   const [filter, setFilter] = useState('全部')
@@ -35,7 +35,6 @@ export const ProcessTab: React.FC<{ data: MonitorData; connectionId: string; onK
           await api.monitor.killProcess(connectionId, p.id)
           Message.success(`已终止进程 ${p.id}`)
           await refresh()
-          onKilled()
         } catch (e: any) {
           Message.error('终止失败: ' + (e?.message || e))
         }

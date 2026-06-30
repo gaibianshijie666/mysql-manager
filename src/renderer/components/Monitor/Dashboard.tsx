@@ -62,7 +62,7 @@ const Dashboard: React.FC<DashboardProps> = ({ connectionId }) => {
       {/* 内容 */}
       <div style={{ flex: 1, overflow: 'hidden', background: 'var(--bg-primary)' }}>
         {tab === 'overview' && <OverviewTab data={data} isDark={isDark} />}
-        {tab === 'process' && <ProcessTab data={data} connectionId={connectionId} onKilled={() => {}} />}
+        {tab === 'process' && <ProcessTab data={data} connectionId={connectionId} />}
         {tab === 'slow' && <SlowQueryTab data={data} connectionId={connectionId} />}
         {tab === 'innodb' && <InnodbTab data={data} />}
       </div>

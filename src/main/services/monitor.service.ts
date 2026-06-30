@@ -80,7 +80,8 @@ class MonitorService {
     try {
       const rows = await connectionService.query<any>(connId, 'SHOW ENGINE INNODB STATUS')
       return rows[0]?.Status || ''
-    } catch {
+    } catch (err) {
+      logger.warn('safeInnodbStatusText failed', err)
       return ''
     }
   }
@@ -219,18 +220,31 @@ class MonitorService {
     if (!cleaned || cleaned.includes(';')) {
       return { ok: false, rows: [], error: '仅支持单条 SQL 的 EXPLAIN', analyzed: analyze, sql }
     }
+    // EXPLAIN ANALYZE 会实际执行语句，仅允许 SELECT/WITH
+    if (analyze) {
+      const stripped = cleaned.replace(/^\(/, '').trim()
+      if (!/^(SELECT|WITH)\b/i.test(stripped)) {
+        return {
+          ok: false,
+          rows: [],
+          error: 'ANALYZE 仅支持 SELECT/WITH 语句（ANALYZE 会实际执行语句，已拦截写操作）',
+          analyzed: true,
+          sql: cleaned
+        }
+      }
+    }
     try {
       const prefix = analyze ? 'EXPLAIN ANALYZE ' : 'EXPLAIN '
       const rows = await connectionService.query<any>(connId, prefix + cleaned)
       const mapped: ExplainRow[] = rows.map((r: any) => ({
+        ...r,
         id: r.id ?? null,
         selectType: r.select_type ?? null,
         table: r.table ?? null,
         type: r.type ?? null,
         key: r.key ?? null,
         rows: r.rows ?? null,
-        extra: r.Extra ?? r.extra ?? null,
-        ...r
+        extra: r.Extra ?? r.extra ?? null
       }))
       return { ok: true, rows: mapped, analyzed: analyze, sql: cleaned }
     } catch (err: any) {

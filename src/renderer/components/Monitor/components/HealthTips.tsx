@@ -1,6 +1,6 @@
 import React from 'react'
 import type { ServerStatus, InnodbStatus } from '../../../../shared/types'
-import { level } from '../thresholds'
+import { level, MONITOR_THRESHOLDS } from '../thresholds'
 
 export const HealthTips: React.FC<{ status: ServerStatus | null; innodb: InnodbStatus | null; slowQueryCount: number }> = ({ status, innodb, slowQueryCount }) => {
   const tips: { text: string; tone: 'warn' | 'info' }[] = []
@@ -11,7 +11,7 @@ export const HealthTips: React.FC<{ status: ServerStatus | null; innodb: InnodbS
     }
   }
   if (innodb && innodb.bufferPoolHitRate > 0 && level('bufferPoolHitRate', innodb.bufferPoolHitRate) !== 'ok') {
-    tips.push({ text: `缓冲池命中率 ${innodb.bufferPoolHitRate}%（<97），建议调大 innodb_buffer_pool_size`, tone: 'warn' })
+    tips.push({ text: `缓冲池命中率 ${innodb.bufferPoolHitRate}%（<${MONITOR_THRESHOLDS.bufferPoolHitRate.warn}），建议调大 innodb_buffer_pool_size`, tone: 'warn' })
   }
   if (slowQueryCount > 0) {
     tips.push({ text: `累计慢查询 ${slowQueryCount} 条，见「慢查询」Tab`, tone: 'info' })
