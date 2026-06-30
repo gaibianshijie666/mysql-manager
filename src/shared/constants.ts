@@ -77,6 +77,7 @@ export const IPC_CHANNELS = {
   MONITOR_GET_INNODB_STATUS: 'monitor:getInnodbStatus',
   MONITOR_GET_STATUS_VARIABLES: 'monitor:getStatusVariables',
   MONITOR_KILL_PROCESS: 'monitor:killProcess',
+  MONITOR_EXPLAIN: 'monitor:explain',
 
   // ER 图 (Phase 6)
   ER_GENERATE_FROM_FK: 'er:generateFromFk',

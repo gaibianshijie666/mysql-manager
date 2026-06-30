@@ -312,6 +312,8 @@ export interface ServerStatus {
   threadsConnected: number
   bufferPoolReads: number
   bufferPoolReadAhead: number
+  totalQueries: number
+  totalWrites: number
 }
 
 export interface ProcessInfo {
@@ -335,6 +337,8 @@ export interface SlowQueryInfo {
   rowsExamined: number
   sql: string
   database: string
+  execCount?: number
+  avgQueryTime?: number
 }
 
 export interface InnodbStatus {
@@ -344,11 +348,36 @@ export interface InnodbStatus {
   bufferPoolHitRate: number
   pendingReads: number
   pendingWrites: number
+  rowInserts: number
+  rowUpdates: number
+  rowDeletes: number
+  rowReads: number
+  lastDeadlock: string | null
 }
 
 export interface StatusSnapshot {
   timestamp: number
   status: ServerStatus
+}
+
+// ===== EXPLAIN 结果 =====
+export interface ExplainRow {
+  id: number | null
+  selectType: string | null
+  table: string | null
+  type: string | null
+  key: string | null
+  rows: number | null
+  extra: string | null
+  [k: string]: string | number | null
+}
+
+export interface ExplainResult {
+  ok: boolean
+  rows: ExplainRow[]
+  error?: string
+  analyzed: boolean
+  sql: string
 }
 
 // ===== ER 图类型 (Phase 6) =====
