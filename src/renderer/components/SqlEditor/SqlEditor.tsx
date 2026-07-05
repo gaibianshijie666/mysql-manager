@@ -4,7 +4,7 @@ import type { editor as MonacoEditor } from 'monaco-editor'
 import { useWorkspaceStore } from '../../stores/workspace-store'
 import { useQueryStore } from '../../stores/query-store'
 import { useUIStore } from '../../stores/ui-store'
-import { Play, Paintbrush, StopCircle, Save, FolderOpen } from 'lucide-react'
+import { Play, Paintbrush, StopCircle, Save, FolderOpen, Activity } from 'lucide-react'
 
 interface SqlEditorProps {
   tabId: string
@@ -212,10 +212,11 @@ const SqlEditor: React.FC<SqlEditorProps> = ({ tabId, connectionId, schema }) =>
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
   const monacoRef = useRef<any>(null)
   const { getSqlContent, setSqlContent } = useWorkspaceStore()
-  const { executeQuery, isExecutingQuery, clearResult } = useQueryStore()
+  const { executeQuery, isExecutingQuery, cancelQuery, runExplain, isExplainingQuery } = useQueryStore()
   const { theme } = useUIStore()
 
   const isExecuting = isExecutingQuery(tabId)
+  const isExplaining = isExplainingQuery(tabId)
 
   // Register MySQL language and completion provider
   useEffect(() => {
@@ -616,6 +617,16 @@ const SqlEditor: React.FC<SqlEditorProps> = ({ tabId, connectionId, schema }) =>
         }
       })
 
+      // Keyboard shortcut: Ctrl+Shift+E = explain
+      editor.addAction({
+        id: 'explain-query',
+        label: 'Explain Query',
+        keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyE],
+        run: () => {
+          handleExplain()
+        }
+      })
+
       // Sync content to store on change
       editor.onDidChangeModelContent(() => {
         const value = editor.getValue()
@@ -635,13 +646,11 @@ const SqlEditor: React.FC<SqlEditorProps> = ({ tabId, connectionId, schema }) =>
     }
   }, [theme])
 
-  const handleExecute = useCallback(async () => {
-    if (!connectionId || isExecuting) return
-
+  // 获取要执行的 SQL：有选区用选区，否则取编辑器全文
+  const getCurrentSql = useCallback((): string => {
     const editor = editorRef.current
-    if (!editor) return
+    if (!editor) return ''
 
-    // Get selected text or entire content
     const selection = editor.getSelection()
     let sql = ''
     if (selection && !selection.isEmpty()) {
@@ -650,12 +659,26 @@ const SqlEditor: React.FC<SqlEditorProps> = ({ tabId, connectionId, schema }) =>
       // Get the current statement (text between semicolons near cursor)
       sql = getSqlContent(tabId)
     }
+    return sql.trim()
+  }, [tabId, getSqlContent])
 
-    sql = sql.trim()
+  const handleExecute = useCallback(async () => {
+    if (!connectionId || isExecuting) return
+
+    const sql = getCurrentSql()
     if (!sql) return
 
     await executeQuery(tabId, connectionId, sql, schema)
-  }, [connectionId, tabId, schema, isExecuting, executeQuery, getSqlContent])
+  }, [connectionId, tabId, schema, isExecuting, executeQuery, getCurrentSql])
+
+  const handleExplain = useCallback(async () => {
+    if (!connectionId || isExplaining) return
+
+    const sql = getCurrentSql()
+    if (!sql) return
+
+    await runExplain(tabId, connectionId, sql)
+  }, [connectionId, tabId, isExplaining, runExplain, getCurrentSql])
 
   const handleFormat = useCallback(async () => {
     const editor = editorRef.current
@@ -714,9 +737,17 @@ const SqlEditor: React.FC<SqlEditorProps> = ({ tabId, connectionId, schema }) =>
         <EditorToolbarButton
           icon={<StopCircle size={14} />}
           label="停止"
-          title="停止执行"
-          onClick={() => clearResult(tabId)}
+          title="取消正在执行的查询 (KILL QUERY)"
+          onClick={() => cancelQuery(tabId)}
           disabled={!isExecuting}
+        />
+
+        <EditorToolbarButton
+          icon={<Activity size={14} />}
+          label={isExplaining ? '分析中...' : '执行计划'}
+          title="查看执行计划 (Ctrl+Shift+E)"
+          onClick={handleExplain}
+          disabled={isExplaining}
         />
 
         <div

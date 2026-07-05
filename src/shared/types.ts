@@ -103,6 +103,10 @@ export interface QueryResult {
   message: string
   isError: boolean
   isResultSet: boolean
+  /** 本次执行的服务端追踪 ID（用于取消查询） */
+  queryId?: string
+  /** 是否被用户取消（KILL QUERY） */
+  cancelled?: boolean
 }
 
 export interface QueryOptions {

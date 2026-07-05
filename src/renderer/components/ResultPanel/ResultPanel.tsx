@@ -13,6 +13,7 @@ import {
   Check,
   X
 } from 'lucide-react'
+import type { ExplainResult as ExplainResultData, ExplainRow } from '../../../shared/types'
 
 interface ResultPanelProps {
   tabId: string
@@ -21,8 +22,20 @@ interface ResultPanelProps {
 const PAGE_SIZE = 100
 
 const ResultPanel: React.FC<ResultPanelProps> = ({ tabId }) => {
-  const { getQueryResult } = useQueryStore()
+  const { getQueryResult, getExplainResult, isExplainingQuery } = useQueryStore()
   const result = getQueryResult(tabId)
+  const explainResult = getExplainResult(tabId)
+  const isExplaining = isExplainingQuery(tabId)
+
+  // 是否存在「执行计划」面板数据（结果或 loading）
+  const hasExplainPanel = explainResult !== undefined || isExplaining
+  // 当前激活的子页签
+  const [resultTab, setResultTab] = useState<'result' | 'explain'>('result')
+
+  // 执行计划触发后（loading 或有结果）自动切到 explain Tab
+  useEffect(() => {
+    if (hasExplainPanel) setResultTab('explain')
+  }, [hasExplainPanel, explainResult])
 
   const [currentPage, setCurrentPage] = useState(0)
   const [sortColumn, setSortColumn] = useState<string | null>(null)
@@ -107,7 +120,43 @@ const ResultPanel: React.FC<ResultPanelProps> = ({ tabId }) => {
     URL.revokeObjectURL(url)
   }, [result, processedRows])
 
-  if (!result) {
+  // 执行计划 Tab 内容（loading / 结果 / 错误）
+  const explainContent = (
+    <div style={{ padding: 12, overflow: 'auto', flex: 1 }}>
+      <ExplainPanel result={explainResult ?? null} loading={isExplaining} />
+    </div>
+  )
+
+  // 顶部 Tab 栏（仅当存在执行计划数据时显示）
+  const tabBar = hasExplainPanel ? (
+    <div
+      style={{
+        display: 'flex',
+        height: 30,
+        borderBottom: '1px solid var(--border-primary)',
+        background: 'var(--bg-secondary)',
+        flexShrink: 0
+      }}
+    >
+      {result && (
+        <button
+          className={`result-tab-btn ${resultTab === 'result' ? 'active' : ''}`}
+          onClick={() => setResultTab('result')}
+        >
+          结果
+        </button>
+      )}
+      <button
+        className={`result-tab-btn ${resultTab === 'explain' ? 'active' : ''}`}
+        onClick={() => setResultTab('explain')}
+      >
+        执行计划
+      </button>
+    </div>
+  ) : null
+
+  // 无查询结果且不在 explain Tab → 空状态
+  if (!result && resultTab !== 'explain') {
     return (
       <div className="empty-state">
         <span style={{ fontSize: 13, opacity: 0.6 }}>执行查询以查看结果</span>
@@ -115,39 +164,65 @@ const ResultPanel: React.FC<ResultPanelProps> = ({ tabId }) => {
     )
   }
 
+  // 无查询结果但要看 explain → 只渲染 Tab + explain
+  if (!result) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        {tabBar}
+        {explainContent}
+      </div>
+    )
+  }
+
+  // 以下为「有查询结果」分支：错误 / 成功卡片 / 结果集
+  // 若当前在 explain Tab，包裹 Tab 栏 + explain；否则走原有结果展示
+  if (resultTab === 'explain' && hasExplainPanel) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        {tabBar}
+        {explainContent}
+      </div>
+    )
+  }
+
+  // resultTab === 'result'：渲染原有结果（含 Tab 栏前置）
+
   if (result.isError) {
     return (
-      <div style={{ padding: '12px 16px', overflow: 'auto' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 8,
-            padding: '10px 14px',
-            background: 'var(--error-light)',
-            borderRadius: 6,
-            border: '1px solid var(--error)',
-            borderLeft: '3px solid var(--error)'
-          }}
-        >
-          <X size={16} style={{ color: 'var(--error)', flexShrink: 0, marginTop: 1 }} />
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--error)', marginBottom: 4 }}>
-              查询执行错误
-            </div>
-            <div
-              style={{
-                fontSize: 12,
-                color: 'var(--error)',
-                fontFamily: "'JetBrains Mono', 'Consolas', monospace",
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-all'
-              }}
-            >
-              {result.message}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 6 }}>
-              耗时: {result.executionTimeMs}ms
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        {tabBar}
+        <div style={{ padding: '12px 16px', overflow: 'auto', flex: 1 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 8,
+              padding: '10px 14px',
+              background: 'var(--error-light)',
+              borderRadius: 6,
+              border: '1px solid var(--error)',
+              borderLeft: '3px solid var(--error)'
+            }}
+          >
+            <X size={16} style={{ color: 'var(--error)', flexShrink: 0, marginTop: 1 }} />
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--error)', marginBottom: 4 }}>
+                查询执行错误
+              </div>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: 'var(--error)',
+                  fontFamily: "'JetBrains Mono', 'Consolas', monospace",
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all'
+                }}
+              >
+                {result.message}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 6 }}>
+                耗时: {result.executionTimeMs}ms
+              </div>
             </div>
           </div>
         </div>
@@ -157,29 +232,32 @@ const ResultPanel: React.FC<ResultPanelProps> = ({ tabId }) => {
 
   if (!result.isResultSet) {
     return (
-      <div style={{ padding: '12px 16px', overflow: 'auto' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 8,
-            padding: '10px 14px',
-            background: 'var(--success-light)',
-            borderRadius: 6,
-            border: '1px solid var(--success)',
-            borderLeft: '3px solid var(--success)'
-          }}
-        >
-          <Check size={16} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 1 }} />
-          <div>
-            <div
-              style={{ fontSize: 12, fontWeight: 600, color: 'var(--success)', marginBottom: 4 }}
-            >
-              查询执行成功
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{result.message}</div>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 6 }}>
-              影响行数: {result.affectedRows} · 耗时: {result.executionTimeMs}ms
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        {tabBar}
+        <div style={{ padding: '12px 16px', overflow: 'auto', flex: 1 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 8,
+              padding: '10px 14px',
+              background: 'var(--success-light)',
+              borderRadius: 6,
+              border: '1px solid var(--success)',
+              borderLeft: '3px solid var(--success)'
+            }}
+          >
+            <Check size={16} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 1 }} />
+            <div>
+              <div
+                style={{ fontSize: 12, fontWeight: 600, color: 'var(--success)', marginBottom: 4 }}
+              >
+                查询执行成功
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{result.message}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 6 }}>
+                影响行数: {result.affectedRows} · 耗时: {result.executionTimeMs}ms
+              </div>
             </div>
           </div>
         </div>
@@ -201,6 +279,7 @@ const ResultPanel: React.FC<ResultPanelProps> = ({ tabId }) => {
           : {})
       }}
     >
+      {tabBar}
       {/* 工具栏 */}
       <div
         style={{
@@ -385,6 +464,84 @@ const ResultPanel: React.FC<ResultPanelProps> = ({ tabId }) => {
           </button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** 执行计划展示（参考 Monitor/components/ExplainResult，适配编辑器场景的文案） */
+const tdStyle: React.CSSProperties = {
+  padding: '4px 8px',
+  borderBottom: '1px solid var(--border-secondary)',
+  whiteSpace: 'nowrap',
+  fontSize: 11,
+  color: 'var(--text-primary)'
+}
+const thStyle: React.CSSProperties = {
+  padding: '6px 8px',
+  textAlign: 'left',
+  fontSize: 10,
+  fontWeight: 600,
+  color: 'var(--text-tertiary)',
+  borderBottom: '1px solid var(--border-primary)',
+  whiteSpace: 'nowrap',
+  background: 'var(--bg-secondary)',
+  position: 'sticky' as const,
+  top: 0
+}
+
+const ExplainPanel: React.FC<{ result: ExplainResultData | null; loading: boolean }> = ({
+  result,
+  loading
+}) => {
+  if (loading) {
+    return (
+      <div style={{ fontSize: 12, color: 'var(--text-tertiary)', padding: 4 }}>
+        执行计划生成中…
+      </div>
+    )
+  }
+  if (!result) return null
+  if (!result.ok) {
+    return (
+      <div style={{ fontSize: 12, color: 'var(--warning)', padding: 4 }}>
+        EXPLAIN 失败：{result.error}（请确认是单条 SELECT/UPDATE/DELETE 语句）
+      </div>
+    )
+  }
+  const cols =
+    result.rows.length > 0
+      ? Object.keys(result.rows[0]).filter((k) => k && k !== '_')
+      : ['id', 'selectType', 'table', 'type', 'key', 'rows', 'extra']
+  return (
+    <div style={{ overflow: 'auto' }}>
+      <table
+        style={{
+          width: '100%',
+          borderCollapse: 'collapse',
+          fontFamily: "'JetBrains Mono', 'Consolas', monospace"
+        }}
+      >
+        <thead>
+          <tr>
+            {cols.map((c) => (
+              <th key={c} style={thStyle}>
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {result.rows.map((r: ExplainRow, i: number) => (
+            <tr key={i}>
+              {cols.map((c) => (
+                <td key={c} style={tdStyle}>
+                  {String(r[c] ?? '')}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }

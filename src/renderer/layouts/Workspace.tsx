@@ -293,15 +293,17 @@ const TabContent: React.FC<{ tab: Tab }> = ({ tab }) => {
 
 // SQL Editor + Result split layout using allotment
 const SqlEditorTab: React.FC<{ tab: Tab }> = ({ tab }) => {
-  const { getQueryResult } = useQueryStore()
+  const { getQueryResult, getExplainResult, isExplainingQuery } = useQueryStore()
   const result = getQueryResult(tab.id)
-  const hasResult = result !== undefined
+  const explainResult = getExplainResult(tab.id)
+  const isExplaining = isExplainingQuery(tab.id)
+  const hasPanel = result !== undefined || explainResult !== undefined || isExplaining
 
   if (!tab.connectionId) {
     return <Placeholder text="缺少连接信息" />
   }
 
-  if (!hasResult) {
+  if (!hasPanel) {
     return <SqlEditor tabId={tab.id} connectionId={tab.connectionId} schema={tab.schema} />
   }
 

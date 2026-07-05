@@ -725,6 +725,27 @@ body,
   cursor: default;
 }
 
+/* ----- 结果面板子页签（结果/执行计划） ----- */
+.result-tab-btn {
+  padding: 0 14px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.12s;
+}
+.result-tab-btn:hover {
+  color: var(--text-primary);
+}
+.result-tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
 /* ----- 翻页按钮 ----- */
 .page-btn {
   width: 24px;

@@ -33,6 +33,8 @@ declare global {
           sql: string,
           options?: { limit?: number; timeout?: number }
         ) => Promise<import('../../shared/types').QueryResult>
+        cancel: (queryId: string) => Promise<boolean>
+        explain: (connId: string, sql: string) => Promise<import('../../shared/types').ExplainResult>
         format: (sql: string) => Promise<{ success: boolean; sql?: string; error?: string }>
       }
       table: {
@@ -85,6 +87,7 @@ declare global {
         getInnodbStatus: (connId: string) => Promise<import('../../shared/types').InnodbStatus>
         getStatusVariables: (connId: string) => Promise<Record<string, string>>
         killProcess: (connId: string, processId: number) => Promise<void>
+        explain: (connId: string, sql: string, analyze: boolean) => Promise<import('../../shared/types').ExplainResult>
       }
       er: {
         generateFromFk: (connId: string, schema: string) => Promise<import('../../shared/types').ErDiagram>

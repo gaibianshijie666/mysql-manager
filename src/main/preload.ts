@@ -43,6 +43,10 @@ const api = {
   query: {
     execute: (connId: string, sql: string, options?: any) =>
       ipcRenderer.invoke(IPC_CHANNELS.QUERY_EXECUTE, connId, sql, options),
+    cancel: (queryId: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.QUERY_CANCEL, queryId),
+    explain: (connId: string, sql: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.QUERY_EXPLAIN, connId, sql),
     format: (sql: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.QUERY_FORMAT, sql)
   },
