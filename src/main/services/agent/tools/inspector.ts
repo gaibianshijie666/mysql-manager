@@ -1,7 +1,7 @@
-import { connectionService } from '../connection.service'
+import { connectionService } from '../../connection.service'
 import { registerTool, type AgentTool } from './index'
 import type { AgentToolResult, InspectionItem } from '../../../../shared/types'
-import logger from '../../utils/logger'
+import logger from '../../../utils/logger'
 
 interface InspectionCheck {
   category: string

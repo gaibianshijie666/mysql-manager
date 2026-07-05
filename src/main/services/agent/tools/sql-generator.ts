@@ -1,8 +1,8 @@
-import { connectionService } from '../connection.service'
-import { metadataService } from '../metadata.service'
+import { connectionService } from '../../connection.service'
+import { metadataService } from '../../metadata.service'
 import { registerTool, type AgentTool } from './index'
-import type { AgentToolResult, RiskLevel } from '../../../../shared/types'
-import logger from '../../utils/logger'
+import type { AgentToolResult, RiskLevel, ColumnInfo, IndexInfo, TableInfo } from '../../../../shared/types'
+import logger from '../../../utils/logger'
 
 /**
  * 检测 SQL 风险等级
@@ -115,11 +115,11 @@ const getSchemaTool: AgentTool = {
         )
 
         const colLines = columns.map(
-          (c) =>
+          (c: ColumnInfo) =>
             `  ${c.name} ${c.type}${c.nullable ? '' : ' NOT NULL'}${c.isPrimaryKey ? ' PRIMARY KEY' : ''}${c.isAutoIncrement ? ' AUTO_INCREMENT' : ''}${c.defaultValue != null ? ` DEFAULT ${c.defaultValue}` : ''}${c.comment ? ` COMMENT '${c.comment}'` : ''}`
         )
         const idxLines = indexes.map(
-          (idx) =>
+          (idx: IndexInfo) =>
             `  INDEX ${idx.name} (${idx.columns.join(', ')})${idx.comment ? ` COMMENT '${idx.comment}'` : ''}`
         )
 
@@ -131,7 +131,7 @@ const getSchemaTool: AgentTool = {
           context.database
         )
         const lines = tables.map(
-          (t) =>
+          (t: TableInfo) =>
             `  ${t.name} (${t.engine}, ${t.rowCount} 行, ${t.dataSize})${t.comment ? ` — ${t.comment}` : ''}`
         )
         const content = `数据库 \`${context.database}\` 共有 ${tables.length} 张表:\n\n${lines.join('\n')}`

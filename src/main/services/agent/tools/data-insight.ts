@@ -1,8 +1,8 @@
-import { connectionService } from '../connection.service'
-import { metadataService } from '../metadata.service'
+import { connectionService } from '../../connection.service'
+import { metadataService } from '../../metadata.service'
 import { registerTool, type AgentTool } from './index'
-import type { AgentToolResult } from '../../../../shared/types'
-import logger from '../../utils/logger'
+import type { AgentToolResult, ColumnInfo } from '../../../../shared/types'
+import logger from '../../../utils/logger'
 
 /**
  * Tool 6: analyze_table_data — 数据洞察
@@ -17,7 +17,7 @@ const analyzeTableDataTool: AgentTool = {
     try {
       // 1. 获取列信息
       const columns = await metadataService.listColumns(connectionId, database, tableName)
-      const columnNames = columns.map((c) => c.name)
+      const columnNames = columns.map((c: ColumnInfo) => c.name)
 
       // 2. 获取总行数
       const countRows = await connectionService.query<Record<string, unknown>>(
@@ -35,7 +35,7 @@ const analyzeTableDataTool: AgentTool = {
 
       // 3. 分析每列的 NULL 率和唯一值数
       const nullChecks = columnNames.map(
-        (col) =>
+        (col: string) =>
           `SUM(CASE WHEN \`${col}\` IS NULL THEN 1 ELSE 0 END) AS ${col}_nulls, COUNT(DISTINCT \`${col}\`) AS ${col}_distinct`
       )
       const statsSql = `SELECT ${nullChecks.join(', ')} FROM \`${tableName}\``
@@ -61,7 +61,7 @@ const analyzeTableDataTool: AgentTool = {
       const anomalies: string[] = []
       let qualityScore = 100
 
-      const columnStats = columnNames.map((col) => {
+      const columnStats = columnNames.map((col: string) => {
         const nullCount = Number(stats[`${col}_nulls`] || 0)
         const nullRate = ((nullCount / totalRows) * 100).toFixed(1)
         const distinctCount = Number(stats[`${col}_distinct`] || 0)

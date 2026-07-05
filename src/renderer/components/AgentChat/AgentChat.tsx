@@ -3,6 +3,7 @@ import { X, MessageSquare, Plus, Trash2 } from 'lucide-react'
 import { useAgent } from '../../hooks/use-agent'
 import { useUIStore } from '../../stores/ui-store'
 import { useWorkspaceStore } from '../../stores/workspace-store'
+import type { AgentMessage } from '../../../shared/types'
 import MessageBubble from './MessageBubble'
 import ApprovalCard from './ApprovalCard'
 import ChatInput from './ChatInput'
@@ -26,11 +27,11 @@ const AgentChat: React.FC = () => {
   } = useAgent()
 
   const activeConnectionId = useUIStore((s) => s.activeConnectionId)
-  const activeTab = useWorkspaceStore((s) => s.activeTab)
+  const activeTabId = useWorkspaceStore((s) => s.activeTabId)
   const tabs = useWorkspaceStore((s) => s.tabs)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  const currentTab = tabs.find((t) => t.id === activeTab)
+  const currentTab = tabs.find((t) => t.id === activeTabId)
   const connectionId = activeConnectionId || currentTab?.connectionId || ''
   const database = currentTab?.schema || ''
 
@@ -238,7 +239,7 @@ const AgentChat: React.FC = () => {
           </div>
         )}
 
-        {messages.map((msg, idx) => {
+        {messages.map((msg: AgentMessage, idx: number) => {
           const isLastAssistant =
             msg.role === 'assistant' &&
             idx === messages.length - 1 &&

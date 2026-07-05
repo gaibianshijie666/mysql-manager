@@ -71,6 +71,7 @@ export interface IndexInfo {
   isUnique: boolean
   isPrimary: boolean
   type: string
+  comment?: string
 }
 
 export interface ViewInfo {

@@ -3,7 +3,7 @@ import type {
   AgentConversation,
   AgentApprovalRequest,
   AgentSettings
-} from '../../../shared/types'
+} from '../../shared/types'
 
 interface AgentStore {
   // 侧边对话面板状态

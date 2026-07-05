@@ -41,6 +41,23 @@ interface StreamChunk {
   error?: string
 }
 
+interface DeepSeekChoice {
+  message?: {
+    content?: string | null
+    tool_calls?: ToolCall[]
+  }
+  finish_reason?: string
+}
+
+interface DeepSeekResponse {
+  choices?: DeepSeekChoice[]
+  usage?: {
+    prompt_tokens?: number
+    completion_tokens?: number
+    total_tokens?: number
+  }
+}
+
 class LlmService {
   private baseUrl = 'https://api.deepseek.com/v1/chat/completions'
   private maxRetries = 3
@@ -84,7 +101,7 @@ class LlmService {
         throw new Error(`DeepSeek API error ${response.status}: ${errorText}`)
       }
 
-      const data = await response.json()
+      const data = (await response.json()) as DeepSeekResponse
       const choice = data.choices?.[0]
 
       return {
