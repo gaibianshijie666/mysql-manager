@@ -7,4 +7,6 @@ dist/
 .playwright-mcp/
 .superpowers/
 .claude/settings.local.json
+.zcode/
+coverage/
 *.tsbuildinfo
