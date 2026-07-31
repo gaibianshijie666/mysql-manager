@@ -7,20 +7,29 @@ import { connectionService } from './connection.service'
 import { IPC_CHANNELS } from '../../shared/constants'
 import type { BackupConfig, RestoreConfig, BackupProgress } from '../../shared/types'
 import logger from '../utils/logger'
+import { resolveBin, binNotFoundMessage } from '../utils/mysql-bin'
 
 class BackupService {
   /**
    * 执行备份
+   * @param options.binPath mysqldump 自定义路径（来自设置，可选）
    */
-  async backup(config: BackupConfig): Promise<void> {
+  async backup(config: BackupConfig, options?: { binPath?: string }): Promise<void> {
     const { connectionConfig, databases, tables, includeSchema, includeData,
       includeRoutines, includeTriggers, compress, singleTransaction, outputPath } = config
+
+    // 探测 mysqldump 可用性：自定义路径 → PATH
+    const mysqldumpBin = resolveBin('mysqldump', options?.binPath)
+    if (!mysqldumpBin) {
+      const msg = binNotFoundMessage('mysqldump')
+      this.sendProgress({ percent: 0, status: 'error', message: msg })
+      throw new Error(msg)
+    }
 
     const args: string[] = [
       '-h', connectionConfig.host,
       '-P', String(connectionConfig.port),
       '-u', connectionConfig.username,
-      `-p${connectionConfig.password}`,
       '--single-transaction'
     ]
 
@@ -43,12 +52,14 @@ class BackupService {
       args.push(...tables)
     }
 
-    logger.info(`Backup: mysqldump ${args.filter(a => !a.startsWith('-p')).join(' ')}`)
+    // 密码经 MYSQL_PWD 环境变量传递，避免出现在命令行/进程列表中
+    const env = { ...process.env, MYSQL_PWD: connectionConfig.password }
+    logger.info(`Backup: mysqldump ${args.join(' ')}`)
 
     this.sendProgress({ percent: 0, status: 'running', message: '开始备份...' })
 
     return new Promise((resolve, reject) => {
-      const proc = spawn('mysqldump', args)
+      const proc = spawn(mysqldumpBin, args, { env })
       const outStream = createWriteStream(outputPath)
       let stderrData = ''
 
@@ -89,25 +100,35 @@ class BackupService {
 
   /**
    * 执行恢复
+   * @param options.binPath mysql 自定义路径（来自设置，可选）
    */
-  async restore(config: RestoreConfig): Promise<void> {
+  async restore(config: RestoreConfig, options?: { binPath?: string }): Promise<void> {
     const { connectionConfig, filePath, database } = config
+
+    // 探测 mysql 可用性
+    const mysqlBin = resolveBin('mysql', options?.binPath)
+    if (!mysqlBin) {
+      const msg = binNotFoundMessage('mysql')
+      this.sendProgress({ percent: 0, status: 'error', message: msg })
+      throw new Error(msg)
+    }
 
     const args: string[] = [
       '-h', connectionConfig.host,
       '-P', String(connectionConfig.port),
-      '-u', connectionConfig.username,
-      `-p${connectionConfig.password}`
+      '-u', connectionConfig.username
     ]
 
     if (database) args.push(database)
 
-    logger.info(`Restore: mysql ${args.filter(a => !a.startsWith('-p')).join(' ')}`)
+    // 密码经 MYSQL_PWD 环境变量传递，避免出现在命令行/进程列表中
+    const env = { ...process.env, MYSQL_PWD: connectionConfig.password }
+    logger.info(`Restore: mysql ${args.join(' ')}`)
 
     this.sendProgress({ percent: 0, status: 'running', message: '开始恢复...' })
 
     return new Promise((resolve, reject) => {
-      const proc = spawn('mysql', args)
+      const proc = spawn(mysqlBin, args, { env })
       let stderrData = ''
 
       // 判断是否是 gzip 文件
