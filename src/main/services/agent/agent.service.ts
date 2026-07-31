@@ -4,6 +4,7 @@ import { buildSystemPrompt } from './prompts/system'
 import { TOOL_DEFINITIONS } from './prompts/tools'
 import { getTool, type AgentToolContext } from './tools/index'
 import { dbGetSetting, dbSetSetting } from '../../db/local-db'
+import { encrypt, decrypt } from '../../utils/crypto'
 import { IPC_CHANNELS } from '../../../shared/constants'
 import type {
   AgentMessage,
@@ -36,7 +37,16 @@ class AgentService {
       }
     }
     try {
-      return JSON.parse(raw)
+      const settings: AgentSettings = JSON.parse(raw)
+      // 旧版本明文存储的 apiKey：解密失败时原样保留（下次 saveSettings 会自动加密迁移）
+      if (settings.apiKey) {
+        try {
+          settings.apiKey = decrypt(settings.apiKey)
+        } catch {
+          // 明文存量数据，保持兼容
+        }
+      }
+      return settings
     } catch {
       return {
         apiKey: '',
@@ -49,7 +59,12 @@ class AgentService {
   }
 
   saveSettings(settings: AgentSettings): void {
-    dbSetSetting(SETTINGS_KEY, JSON.stringify(settings))
+    // apiKey 与连接密码同标准：AES-256-GCM 加密后落盘，避免明文存储在本地 JSON
+    const toSave: AgentSettings = {
+      ...settings,
+      apiKey: settings.apiKey ? encrypt(settings.apiKey) : ''
+    }
+    dbSetSetting(SETTINGS_KEY, JSON.stringify(toSave))
     logger.info('[AgentService] settings saved')
   }
 

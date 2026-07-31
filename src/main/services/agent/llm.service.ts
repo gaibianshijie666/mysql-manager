@@ -138,7 +138,9 @@ class LlmService {
       messages,
       max_tokens: maxTokens,
       temperature: 0.1,
-      stream: true
+      stream: true,
+      // 让 DeepSeek 在流的末尾返回 usage 统计
+      stream_options: { include_usage: true }
     }
 
     if (tools && tools.length > 0) {
@@ -166,6 +168,9 @@ class LlmService {
 
     const decoder = new TextDecoder()
     let buffer = ''
+    // 流式 tool_call 的参数按 index 分片到达（首帧带 id/name，后续帧只带 arguments 片段），
+    // 须按 index 累积、流结束后再整体发出，否则 agent 会收到一堆参数残片并重复执行工具。
+    const toolCallAccumulator = new Map<number, { id: string; name: string; arguments: string }>()
 
     try {
       while (true) {
@@ -190,29 +195,33 @@ class LlmService {
           try {
             const data = JSON.parse(trimmed.slice(6))
             const choice = data.choices?.[0]
-            if (!choice) continue
+            if (choice) {
+              const delta = choice.delta
+              if (delta?.content) {
+                onChunk({ type: 'content', content: delta.content })
+              }
 
-            const delta = choice.delta
-            if (delta?.content) {
-              onChunk({ type: 'content', content: delta.content })
-            }
-
-            if (delta?.tool_calls) {
-              for (const tc of delta.tool_calls) {
-                onChunk({
-                  type: 'tool_call',
-                  toolCall: {
-                    id: tc.id || '',
-                    type: 'function',
-                    function: {
+              if (delta?.tool_calls) {
+                for (const tc of delta.tool_calls) {
+                  const idx = typeof tc.index === 'number' ? tc.index : toolCallAccumulator.size
+                  const existing = toolCallAccumulator.get(idx)
+                  if (existing) {
+                    // 后续片段：追加 arguments（id/name 仅首帧携带）
+                    existing.arguments += tc.function?.arguments || ''
+                    if (tc.id) existing.id = tc.id
+                    if (tc.function?.name) existing.name = tc.function.name
+                  } else {
+                    toolCallAccumulator.set(idx, {
+                      id: tc.id || '',
                       name: tc.function?.name || '',
                       arguments: tc.function?.arguments || ''
-                    }
+                    })
                   }
-                })
+                }
               }
             }
 
+            // usage 通常出现在最后一帧（choices 为空数组），需独立处理
             if (data.usage) {
               onChunk({
                 type: 'done',
@@ -227,6 +236,19 @@ class LlmService {
             // Skip malformed JSON chunks
           }
         }
+      }
+
+      // 流结束后，按 index 顺序发出完整的 tool_call（参数已累积完毕）
+      for (const idx of [...toolCallAccumulator.keys()].sort((a, b) => a - b)) {
+        const tc = toolCallAccumulator.get(idx)!
+        onChunk({
+          type: 'tool_call',
+          toolCall: {
+            id: tc.id,
+            type: 'function',
+            function: { name: tc.name, arguments: tc.arguments }
+          }
+        })
       }
     } finally {
       reader.releaseLock()
