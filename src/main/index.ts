@@ -75,7 +75,7 @@ function createWindow(): void {
     backgroundColor: '#17171A',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      sandbox: true,
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -86,20 +86,17 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    try {
+      // 仅放行 http/https 外链，避免 file:/javascript: 等危险协议
+      const url = new URL(details.url)
+      if (url.protocol === 'http:' || url.protocol === 'https:') {
+        shell.openExternal(details.url)
+      }
+    } catch {
+      // 非法 URL 直接拒绝
+    }
     return { action: 'deny' }
   })
-
-  // 窗口控制 IPC
-  ipcMain.on('window:minimize', () => mainWindow?.minimize())
-  ipcMain.on('window:maximize', () => {
-    if (mainWindow?.isMaximized()) {
-      mainWindow.unmaximize()
-    } else {
-      mainWindow?.maximize()
-    }
-  })
-  ipcMain.on('window:close', () => mainWindow?.close())
 
   // 文件对话框 IPC
   ipcMain.handle(IPC_CHANNELS.DIALOG_OPEN_FILE, async (_event, filters) => {
@@ -135,6 +132,8 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   logger.info('App starting...')
+
+  registerWindowIpc()
 
   // 初始化本地数据库
   initDb()
@@ -186,3 +185,16 @@ app.on('before-quit', () => {
   connectionService.closeAll()
   closeDb()
 })
+
+// 窗口控制 IPC（仅注册一次，避免 macOS activate 重建窗口时重复监听）
+function registerWindowIpc(): void {
+  ipcMain.on('window:minimize', () => mainWindow?.minimize())
+  ipcMain.on('window:maximize', () => {
+    if (mainWindow?.isMaximized()) {
+      mainWindow.unmaximize()
+    } else {
+      mainWindow?.maximize()
+    }
+  })
+  ipcMain.on('window:close', () => mainWindow?.close())
+}
