@@ -1,6 +1,7 @@
 import { connectionService } from './connection.service'
 import type { UserInfo, GrantInfo, CreateUserInput, GrantInput } from '../../shared/types'
 import logger from '../utils/logger'
+import { quoteAccount, quoteIdent, validatePrivileges } from '../utils/mysql-escape'
 
 class UserService {
   /**
@@ -32,7 +33,8 @@ class UserService {
    * 创建用户
    */
   async createUser(connId: string, input: CreateUserInput): Promise<void> {
-    const sql = `CREATE USER '${input.username}'@'${input.host}' IDENTIFIED BY ?`
+    // 用户名/主机经 quoteAccount 转义，防注入；密码仍用参数化占位符
+    const sql = `CREATE USER ${quoteAccount(input.username, input.host)} IDENTIFIED BY ?`
     await connectionService.query(connId, sql, [input.password])
     logger.info(`User created: ${input.username}@${input.host}`)
   }
@@ -43,7 +45,7 @@ class UserService {
   async dropUser(connId: string, username: string, host: string): Promise<void> {
     await connectionService.query(
       connId,
-      `DROP USER IF EXISTS '${username}'@'${host}'`
+      `DROP USER IF EXISTS ${quoteAccount(username, host)}`
     )
     logger.info(`User dropped: ${username}@${host}`)
   }
@@ -59,7 +61,7 @@ class UserService {
   ): Promise<void> {
     await connectionService.query(
       connId,
-      `ALTER USER '${username}'@'${host}' IDENTIFIED BY ?`,
+      `ALTER USER ${quoteAccount(username, host)} IDENTIFIED BY ?`,
       [password]
     )
   }
@@ -70,7 +72,7 @@ class UserService {
   async showGrants(connId: string, username: string, host: string): Promise<GrantInfo[]> {
     const rows = await connectionService.query<any>(
       connId,
-      `SHOW GRANTS FOR '${username}'@'${host}'`
+      `SHOW GRANTS FOR ${quoteAccount(username, host)}`
     )
 
     const grants: GrantInfo[] = []
@@ -87,15 +89,15 @@ class UserService {
    * 授予权限
    */
   async grantPrivileges(connId: string, input: GrantInput): Promise<void> {
-    const privs = input.privileges.join(', ')
-    let target = '*.*'
-    if (input.schema && input.table) {
-      target = `\`${input.schema}\`.\`${input.table}\``
-    } else if (input.schema) {
-      target = `\`${input.schema}\`.*`
+    // 权限名经白名单校验（防注入），账号名/库名表名转义
+    const validPrivs = validatePrivileges(input.privileges)
+    if (validPrivs.length === 0) {
+      throw new Error('未提供合法的权限名')
     }
+    const privs = validPrivs.join(', ')
+    const target = this.buildGrantTarget(input.schema, input.table)
 
-    const sql = `GRANT ${privs} ON ${target} TO '${input.username}'@'${input.host}'${input.grantOption ? ' WITH GRANT OPTION' : ''}`
+    const sql = `GRANT ${privs} ON ${target} TO ${quoteAccount(input.username, input.host)}${input.grantOption ? ' WITH GRANT OPTION' : ''}`
     await connectionService.query(connId, sql)
     logger.info(`Granted ${privs} on ${target} to ${input.username}@${input.host}`)
   }
@@ -104,17 +106,30 @@ class UserService {
    * 撤销权限
    */
   async revokePrivileges(connId: string, input: GrantInput): Promise<void> {
-    const privs = input.privileges.join(', ')
-    let target = '*.*'
-    if (input.schema && input.table) {
-      target = `\`${input.schema}\`.\`${input.table}\``
-    } else if (input.schema) {
-      target = `\`${input.schema}\`.*`
+    const validPrivs = validatePrivileges(input.privileges)
+    if (validPrivs.length === 0) {
+      throw new Error('未提供合法的权限名')
     }
+    const privs = validPrivs.join(', ')
+    const target = this.buildGrantTarget(input.schema, input.table)
 
-    const sql = `REVOKE ${privs} ON ${target} FROM '${input.username}'@'${input.host}'`
+    const sql = `REVOKE ${privs} ON ${target} FROM ${quoteAccount(input.username, input.host)}`
     await connectionService.query(connId, sql)
     logger.info(`Revoked ${privs} on ${target} from ${input.username}@${input.host}`)
+  }
+
+  /**
+   * 构建 GRANT/REVOKE 的目标对象：*.* / `db`.* / `db`.`table`
+   * 标识符经 quoteIdent 转义，防注入。
+   */
+  private buildGrantTarget(schema?: string, table?: string): string {
+    if (schema && table) {
+      return `${quoteIdent(schema)}.${quoteIdent(table)}`
+    }
+    if (schema) {
+      return `${quoteIdent(schema)}.*`
+    }
+    return '*.*'
   }
 
   // ---- Helpers ----
